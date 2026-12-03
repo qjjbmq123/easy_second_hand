@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.core import auth as auth_core
 from app.core.response import ok
-from app.services import quota_service, user_service
+from app.services import quota_service, user_ai_service, user_service
 
 router = APIRouter(prefix="/api/v1", tags=["user"])
 
@@ -12,6 +12,23 @@ router = APIRouter(prefix="/api/v1", tags=["user"])
 @router.get("/user/info")
 def get_info(current_user=Depends(auth_core.get_current_user)):
     return ok(user_service.get_info(current_user["user_id"]))
+
+
+@router.get("/user/ai_config")
+def get_ai_config(current_user=Depends(auth_core.get_current_user)):
+    return ok(user_ai_service.get_config(current_user["user_id"]))
+
+
+@router.put("/user/ai_config")
+def save_ai_config(body: dict, current_user=Depends(auth_core.get_current_user)):
+    return ok(user_ai_service.save_config(
+        current_user["user_id"], body.get("provider"), body.get("api_key"),
+        body.get("base_url"), body.get("model")), "AI 接入配置已保存")
+
+
+@router.delete("/user/ai_config")
+def clear_ai_config(current_user=Depends(auth_core.get_current_user)):
+    return ok(user_ai_service.clear_config(current_user["user_id"]), "已清除账号 AI 配置")
 
 
 @router.put("/user/info")

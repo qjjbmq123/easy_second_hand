@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>悠闲二手流转平台</title>
-<link rel="stylesheet" href="/static/css/style.css?v=34">
+<link rel="stylesheet" href="/static/css/style.css?v=36">
 </head>
 <body>
 <div class="topbar">
@@ -141,10 +141,7 @@
   <div id="view-shop" class="view hidden">
     <button class="btn sm mb16" onclick="showView(state.detail ? 'detail' : 'home')">← 返回</button>
     <div class="card seller-card" id="shop-seller"></div>
-    <div class="card">
-      <h3>在售商品（<span id="shop-count">0</span>）</h3>
-      <div class="goods-grid" id="shop-grid"></div>
-    </div>
+    <div class="goods-grid" id="shop-grid"></div>
   </div>
 
   <!-- 发布 -->
@@ -257,6 +254,7 @@
           <a href="javascript:void(0)" class="pf-item" data-pf="goods" onclick="showPf('goods')">我的商品</a>
           <a href="javascript:void(0)" class="pf-item" data-pf="workorders" onclick="showPf('workorders')">我的工单</a>
           <a href="javascript:void(0)" class="pf-item" data-pf="quota" onclick="showPf('quota')">AI 配额</a>
+          <a href="javascript:void(0)" class="pf-item" data-pf="ai" onclick="showPf('ai')">AI 接入配置</a>
         </div>
       </div>
       <div class="grow">
@@ -345,6 +343,39 @@
           <p>文案生成剩余：<b id="quota-gen">-</b>　估价剩余：<b id="quota-est">-</b></p>
           <p class="ai-note mt8">配额耗尽仅影响 AI 增值功能，浏览 / 聊天 / 下单不受影响。</p>
         </div>
+        <div class="card pf-panel hidden" id="pf-ai">
+          <h3>AI 接入配置（账号独立）</h3>
+          <p class="muted" style="font-size:12px;">为本账号单独配置 API Key 与模型，不同账号互不影响；不配置则使用系统默认。</p>
+          <div class="form">
+            <div class="row">
+              <div><label>服务商</label>
+                <select id="ai-provider">
+                  <option value="dashscope">通义千问（DashScope）</option>
+                  <option value="openai">OpenAI 兼容</option>
+                  <option value="ollama">本地 Ollama</option>
+                </select>
+              </div>
+              <div><label>模型</label>
+                <input type="text" id="ai-model" list="ai-model-list" placeholder="如 qwen-plus / deepseek-v3">
+                <datalist id="ai-model-list">
+                  <option value="qwen-plus"></option><option value="qwen-max"></option>
+                  <option value="qwen-turbo"></option><option value="deepseek-v3"></option>
+                  <option value="deepseek-r1"></option><option value="gpt-4o-mini"></option>
+                  <option value="llama3"></option>
+                </datalist>
+              </div>
+            </div>
+            <label>API Key</label>
+            <input type="password" id="ai-apikey" placeholder="sk-...（Ollama 可留空；留空表示不修改）" autocomplete="off">
+            <label>接口地址（选填）</label>
+            <input type="text" id="ai-baseurl" placeholder="留空使用默认">
+            <div class="mt16" style="display:flex;gap:10px;">
+              <button class="btn primary" onclick="saveAiConfig()">保存配置</button>
+              <button class="btn" onclick="clearAiConfig()">清除配置</button>
+            </div>
+            <div id="ai-config-status" class="ai-note mt8"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -384,7 +415,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
-<script src="/static/js/api.js?v=34"></script>
-<script src="/static/js/main.js?v=34"></script>
+<script src="/static/js/api.js?v=36"></script>
+<script src="/static/js/main.js?v=36"></script>
 </body>
 </html>

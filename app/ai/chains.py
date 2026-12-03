@@ -14,7 +14,7 @@ from app.db import database as db
 from app.models.constants import (
     AiMode, GoodsStatus, INTENT_OTHER_REJECT, SourceType, UserRole,
 )
-from app.services import goods_service, kb_service, quota_service
+from app.services import goods_service, kb_service, quota_service, user_ai_service
 
 SSE_EVENTS = ("meta", "thinking", "tool_result", "delta", "done", "error")
 
@@ -30,17 +30,27 @@ def _chunks(text, size=32):
         yield text[i:i + size]
 
 
-def _model_name():
+def _user_cfg(user_id):
+    try:
+        return user_ai_service.resolve(user_id)
+    except Exception:
+        return {}
+
+
+def _model_name(user_cfg=None):
+    cfg = user_cfg or {}
+    if cfg.get("model"):
+        return cfg["model"]
     if config.AI_MODE != "real":
         return "mock-ai"
     return config.DASHSCOPE_MODEL if config.LLM_PROVIDER == "dashscope" else config.OLLAMA_MODEL
 
 
-def _log_ai(trace_id, user_id, chain_name, input_text, output_text, status=0):
+def _log_ai(trace_id, user_id, chain_name, input_text, output_text, status=0, model=None):
     db.execute(
         "INSERT INTO ai_call_log(trace_id, user_id, chain_name, model_name, input_tokens,"
         " output_tokens, status) VALUES(?,?,?,?,?,?,?)",
-        (trace_id, user_id, chain_name, _model_name(), llm.estimate_tokens(input_text),
+        (trace_id, user_id, chain_name, model or _model_name(), llm.estimate_tokens(input_text),
          llm.estimate_tokens(output_text), status))
 
 
@@ -140,18 +150,19 @@ def _run_gen_content(user_id, trace_id, user_input, extra, messages):
             cat = db.query_one("SELECT name FROM category WHERE id=?", (g["category_id"],))
             category_name = cat["name"] if cat else ""
     result = None
-    if config.AI_MODE == "real":
+    ucfg = _user_cfg(user_id)
+    if llm.is_real_available(ucfg):
         prompt = ("请基于用户输入和附件解析内容生成二手商品文案，只输出 JSON："
                   "{\"title\":\"标题\",\"description\":\"描述\",\"tags\":[\"标签\"]}，禁止编造参数。\n"
                   "用户输入：%s\n附件解析内容：%s" % (user_input, parse_content[:1000]))
-        raw = llm.chat(prompt, system="你是二手商品文案助手。")
+        raw = llm.chat(prompt, system="你是二手商品文案助手。", user_cfg=ucfg)
         if raw:
             result = _parse_json_obj(raw)
     if result is None:
         result = mock_ai.gen_content(user_input, parse_content, category_name)
     yield _sse("tool_result", {"tool_name": "gen_content_chain", "result": result})
     _log_ai(trace_id, user_id, "goods_content_chain", user_input,
-            json.dumps(result, ensure_ascii=False))
+            json.dumps(result, ensure_ascii=False), model=_model_name(ucfg))
     messages.append({"role": "assistant", "content": "已生成文案：" + (result.get("title") or "")})
     for ch in _chunks(json.dumps(result, ensure_ascii=False)):
         yield _sse("delta", {"content": ch})
@@ -178,13 +189,14 @@ def _run_estimate(user_id, trace_id, user_input, extra, messages):
     hits = (market or {}).get("search_result", [])
     yield _sse("tool_result", {"tool_name": "market_search_tool", "result": {"count": len(hits)}})
     result = None
-    if config.AI_MODE == "real":
+    ucfg = _user_cfg(user_id)
+    if llm.is_real_available(ucfg):
         prompt = ("你是二手商品估价助手。请对比闲鱼、转转、京东拍拍等多个二手网站的成交价，"
                   "输出 JSON：{\"min_price\":数字,\"max_price\":数字,\"basis\":[\"来源网站：参考价\"],\"warning\":\"免责声明\"}。\n"
                   "商品：%s\n平台内相似：%s\n各网站行情：%s" %
                   (goods_name, json.dumps([dict(r) for r in similar], ensure_ascii=False)[:800],
                    json.dumps(hits, ensure_ascii=False)[:1200]))
-        raw = llm.chat(prompt, system="你只给参考区间，不构成定价依据。")
+        raw = llm.chat(prompt, system="你只给参考区间，不构成定价依据。", user_cfg=ucfg)
         if raw:
             result = _parse_json_obj(raw)
     if result is None:
@@ -192,7 +204,7 @@ def _run_estimate(user_id, trace_id, user_input, extra, messages):
     if "warning" not in result:
         result["warning"] = "本估价为 AI 辅助参考区间，不构成定价依据。"
     _log_ai(trace_id, user_id, "estimate_price_chain", user_input,
-            json.dumps(result, ensure_ascii=False))
+            json.dumps(result, ensure_ascii=False), model=_model_name(ucfg))
     messages.append({"role": "assistant", "content": "估价区间 ¥%s - ¥%s" %
                      (result.get("min_price"), result.get("max_price"))})
     for ch in _chunks(json.dumps(result, ensure_ascii=False)):
@@ -214,14 +226,15 @@ def _run_guide(user_id, trace_id, user_input, extra, messages):
     rules = ai_tools.call_tool("rule_retrieve_tool", {"query": user_input}, user_id, trace_id)
     tips = (rules[0]["content"] if rules else "")
     result = ""
-    if config.AI_MODE == "real":
+    ucfg = _user_cfg(user_id)
+    if llm.is_real_available(ucfg):
         prompt = ("你是二手平台导购助手。根据检索到的在售商品与规则，输出导购建议，含风险提示，不做真伪鉴定。\n"
                   "用户问题：%s\n在售商品：%s\n规则参考：%s" %
                   (user_input, json.dumps([dict(r) for r in goods_list], ensure_ascii=False)[:1000], tips[:500]))
-        result = llm.chat(prompt, system="你是导购助手。")
+        result = llm.chat(prompt, system="你是导购助手。", user_cfg=ucfg)
     if not result:
         result = mock_ai.guide_chat(user_input, goods_list, tips)
-    _log_ai(trace_id, user_id, "shopping_guide_chain", user_input, result)
+    _log_ai(trace_id, user_id, "shopping_guide_chain", user_input, result, model=_model_name(ucfg))
     messages.append({"role": "assistant", "content": result[:100]})
     for ch in _chunks(result):
         yield _sse("delta", {"content": ch})

@@ -7,6 +7,7 @@ from app.core.exceptions import NotFoundException
 from app.core.response import paged
 from app.db import database as db
 from app.models.constants import MsgType
+from app.services import user_ai_service
 
 
 def send_msg(from_uid, to_uid, msg_type, content):
@@ -74,10 +75,11 @@ def unread_total(user_id):
 def ai_assist(user_id, scene, user_input):
     """聊天 AI 辅助话术：结果回填输入框，禁止自动发送。"""
     text = ""
-    if config.AI_MODE == "real":
+    ucfg = user_ai_service.resolve(user_id)
+    if llm.is_real_available(ucfg):
         prompt = ("请为二手交易聊天生成一句%s话术，场景输入：%s。只输出话术本身。" %
                   ("买家提问" if scene == "ask" else "卖家应答", user_input or ""))
-        text = llm.chat(prompt)
+        text = llm.chat(prompt, user_cfg=ucfg)
     if not text:
         text = mock_ai.chat_assist(scene, user_input)
     return {"content": text}

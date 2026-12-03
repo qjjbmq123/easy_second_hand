@@ -132,7 +132,7 @@ def _seed_demo_activity():
     if not db.query_one("SELECT id FROM user_address WHERE user_id=?", (demo_id,)):
         db.execute(
             "INSERT INTO user_address(user_id, receiver_name, phone, province, city, detail, is_default)"
-            " VALUES(?,?,?,?,?,?,?,?)",
+            " VALUES(?,?,?,?,?,?,?)",
             (demo_id, "演示买家", "13800138000", "福建省", "漳州市", "闽南师范大学 学生公寓 1 栋 101", 1))
     # 聊天记录（最后两条为未读）
     if not db.query_one("SELECT id FROM chat_message LIMIT 1"):
@@ -156,7 +156,7 @@ def _seed_demo_activity():
             "province": "福建省", "city": "漳州市", "detail": "闽南师范大学 学生公寓 1 栋 101",
         }, ensure_ascii=False)
         items = [
-            ("小米平板 6 128G 灰色", OrderStatus.COMPLETED),
+            ("Huawei/华为 MatePad", OrderStatus.COMPLETED),
             ("XIANKE/先科 电饭煲", OrderStatus.WAIT_RECEIVE),
             ("Apple/苹果 iPhone 16 Pro", OrderStatus.WAIT_PAY),
         ]

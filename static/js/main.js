@@ -886,6 +886,7 @@ function showPf(name) {
   $('.pf-panel').addClass('hidden');
   $('#pf-' + name).removeClass('hidden');
   if (name === 'account') renderAccounts();
+  if (name === 'ai') loadAiConfig();
 }
 function loadProfile() {
   API.get('/user/info').then(function (res) {
@@ -972,6 +973,40 @@ function switchAccount(username) {
 function loadQuota() {
   API.get('/user/quota').then(function (res) {
     if (res.code === 0) { $('#quota-gen').text(res.data.gen_content_count); $('#quota-est').text(res.data.estimate_count); }
+  });
+}
+function loadAiConfig() {
+  API.get('/user/ai_config').then(function (res) {
+    if (res.code !== 0) return;
+    var c = res.data || {};
+    $('#ai-provider').val(c.provider || 'dashscope');
+    $('#ai-model').val(c.model || '');
+    $('#ai-apikey').val('');
+    $('#ai-baseurl').val(c.base_url || '');
+    $('#ai-apikey').attr('placeholder', c.api_key_set ? '已设置 Key（留空不修改）' : 'sk-...（Ollama 可留空）');
+    $('#ai-config-status').text(c.configured
+      ? ('已配置 · 服务商 ' + (c.provider || '-') + ' · 模型 ' + (c.model || '-') + (c.api_key_set ? ' · 已设 Key' : ''))
+      : '未配置，将使用系统默认');
+  });
+}
+function saveAiConfig() {
+  var body = {
+    provider: $('#ai-provider').val(),
+    model: $('#ai-model').val().trim(),
+    api_key: $('#ai-apikey').val().trim(),
+    base_url: $('#ai-baseurl').val().trim()
+  };
+  if (!body.model) { toast('请填写模型名称', 'err'); return; }
+  API.put('/user/ai_config', body).then(function (res) {
+    if (res.code === 0) { toast('AI 配置已保存', 'ok'); loadAiConfig(); }
+    else toast(res.msg, 'err');
+  });
+}
+function clearAiConfig() {
+  if (!confirm('确认清除本账号的 AI 配置？')) return;
+  API.del('/user/ai_config').then(function (res) {
+    if (res.code === 0) { toast('已清除', 'ok'); loadAiConfig(); }
+    else toast(res.msg, 'err');
   });
 }
 function loadAddresses() {

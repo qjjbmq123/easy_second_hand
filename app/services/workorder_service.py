@@ -6,7 +6,7 @@ from app.core.exceptions import BizException, ForbiddenException, NotFoundExcept
 from app.core.response import paged
 from app.db import database as db
 from app.models.constants import MsgType, WorkOrderStatus
-from app.services import audit_service, kb_service
+from app.services import audit_service, kb_service, user_ai_service
 from app.utils import file_helper
 
 
@@ -87,13 +87,14 @@ def gen_ai_summary(workorder_id, operator_user_id, ip=None):
             except Exception:
                 pass
     summary = ""
-    if config.AI_MODE == "real":
+    ucfg = user_ai_service.resolve(operator_user_id)
+    if llm.is_real_available(ucfg):
         prompt = (
             "你是二手交易纠纷摘要助手，只整理材料，禁止判责。\n"
             "用户描述：%s\n聊天记录：%s\n举证材料：%s\n"
             "请输出：争议焦点、时间线、买家诉求、卖家说法、证据清单。" %
             (wo["description"], chat_text[:1000], evidence_text[:1000]))
-        summary = llm.chat(prompt, system="你是纠纷摘要助手，只做信息整理，不判责。")
+        summary = llm.chat(prompt, system="你是纠纷摘要助手，只做信息整理，不判责。", user_cfg=ucfg)
     if not summary:
         summary = mock_ai.dispute_summary(wo["description"], chat_text, evidence_text)
     db.execute("UPDATE workorder SET ai_summary=?, status=?, update_time=datetime('now','localtime') WHERE id=?",

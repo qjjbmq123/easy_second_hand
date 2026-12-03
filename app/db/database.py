@@ -97,6 +97,16 @@ def _migrate():
                 is_current INTEGER DEFAULT 0,
                 create_time DATETIME DEFAULT (datetime('now','localtime'))
             );
+            CREATE TABLE IF NOT EXISTS user_ai_config (
+                user_id INTEGER PRIMARY KEY,
+                provider TEXT DEFAULT 'dashscope',
+                api_key TEXT DEFAULT '',
+                base_url TEXT DEFAULT '',
+                model TEXT DEFAULT '',
+                enabled INTEGER DEFAULT 1,
+                create_time DATETIME DEFAULT (datetime('now','localtime')),
+                update_time DATETIME DEFAULT (datetime('now','localtime'))
+            );
             """)
             conn.commit()
         finally:

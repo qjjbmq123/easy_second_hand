@@ -22,41 +22,69 @@ def _post_json(url, payload, headers=None, timeout=60):
     return r.json()
 
 
-def chat(prompt, system=None):
-    """调用大模型；不可用时返回空串，调用方降级到模拟生成。"""
-    if config.AI_MODE != "real":
+def chat(prompt, system=None, user_cfg=None):
+    """调用大模型；user_cfg={provider,api_key,base_url,model} 为账号级覆盖，未配置则回落全局。"""
+    cfg = user_cfg or {}
+    provider = cfg.get("provider") or config.LLM_PROVIDER
+    if provider == "ollama":
+        model = cfg.get("model") or config.OLLAMA_MODEL
+        base_url = cfg.get("base_url") or config.OLLAMA_BASE_URL
+        if not model:
+            return ""
+        try:
+            return _chat_ollama(prompt, system, model, base_url)
+        except Exception:
+            return ""
+    api_key = cfg.get("api_key") or config.DASHSCOPE_API_KEY
+    model = cfg.get("model") or config.DASHSCOPE_MODEL
+    base_url = cfg.get("base_url") or config.DASHSCOPE_BASE_URL
+    if not api_key or not model:
         return ""
     try:
-        if config.LLM_PROVIDER == "ollama":
-            return _chat_ollama(prompt, system)
-        return _chat_dashscope(prompt, system)
+        return _chat_openai(prompt, system, model, api_key, base_url)
     except Exception:
         return ""
 
 
-def _chat_dashscope(prompt, system=None):
-    if not config.DASHSCOPE_API_KEY:
+def is_real_available(user_cfg=None):
+    """是否具备真实模型调用条件：账号级配置优先，其次全局 real 模式。"""
+    cfg = user_cfg or {}
+    provider = cfg.get("provider") or config.LLM_PROVIDER
+    if provider == "ollama":
+        return bool(cfg.get("model") or config.OLLAMA_MODEL)
+    if (cfg.get("api_key") and cfg.get("model")) or (config.DASHSCOPE_API_KEY and config.DASHSCOPE_MODEL):
+        return True
+    return config.AI_MODE == "real"
+
+
+def _chat_openai(prompt, system=None, model=None, api_key=None, base_url=None):
+    model = model or config.DASHSCOPE_MODEL
+    api_key = api_key or config.DASHSCOPE_API_KEY
+    base_url = base_url or config.DASHSCOPE_BASE_URL
+    if not api_key or not model:
         return ""
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
     data = _post_json(
-        config.DASHSCOPE_BASE_URL.rstrip("/") + "/chat/completions",
-        {"model": config.DASHSCOPE_MODEL, "messages": messages, "temperature": 0.7},
-        {"Authorization": "Bearer " + config.DASHSCOPE_API_KEY, "Content-Type": "application/json"},
+        base_url.rstrip("/") + "/chat/completions",
+        {"model": model, "messages": messages, "temperature": 0.7},
+        {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
     )
     return data["choices"][0]["message"]["content"]
 
 
-def _chat_ollama(prompt, system=None):
+def _chat_ollama(prompt, system=None, model=None, base_url=None):
+    model = model or config.OLLAMA_MODEL
+    base_url = base_url or config.OLLAMA_BASE_URL
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
     data = _post_json(
-        config.OLLAMA_BASE_URL.rstrip("/") + "/api/chat",
-        {"model": config.OLLAMA_MODEL, "messages": messages, "stream": False},
+        base_url.rstrip("/") + "/api/chat",
+        {"model": model, "messages": messages, "stream": False},
     )
     return data.get("message", {}).get("content", "")
 
