@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 - 悠闲二手流转平台</title>
+<link rel="stylesheet" href="/static/css/style.css?v=6">
+</head>
+<body>
+<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#2563eb,#7c3aed);padding:20px;">
+  <div class="card" style="width:400px;padding:30px;box-shadow:0 10px 40px rgba(0,0,0,.2);">
+    <h2 style="text-align:center;">悠闲二手流转平台</h2>
+    <p style="text-align:center;color:#6b7280;margin:6px 0 20px;">AI 辅助 · 安心流转</p>
+    <div class="flex" style="margin-bottom:18px;">
+      <button id="tab-login" class="btn primary grow" onclick="switchTab('login')">登 录</button>
+      <button id="tab-reg" class="btn grow" onclick="switchTab('register')">注 册</button>
+    </div>
+    <div id="form-login">
+      <div class="form">
+        <label>账号</label><input type="text" id="login-username" placeholder="用户名">
+        <label>密码</label><input type="password" id="login-password" placeholder="密码" onkeydown="if(event.key==='Enter')doLogin()">
+        <button class="btn primary" style="width:100%;margin-top:18px;" onclick="doLogin()">登 录</button>
+      </div>
+    </div>
+    <div id="form-register" class="hidden">
+      <div class="form">
+        <label>账号</label><input type="text" id="reg-username" placeholder="用户名">
+        <label>昵称</label><input type="text" id="reg-nickname" placeholder="昵称（可留空）">
+        <label>密码</label><input type="password" id="reg-password" placeholder="至少 6 位">
+        <button class="btn primary" style="width:100%;margin-top:18px;" onclick="doRegister()">注 册</button>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:18px;text-align:center;font-size:12px;line-height:1.8;">
+      演示账号：admin / service / demo / seller<br>密码均为 <b>p@ssw0rd</b>
+    </p>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
+<script src="/static/js/api.js?v=6"></script>
+<script>
+function switchTab(t) {
+  if (t === 'login') {
+    $('#form-login').removeClass('hidden'); $('#form-register').addClass('hidden');
+    $('#tab-login').addClass('primary'); $('#tab-reg').removeClass('primary');
+  } else {
+    $('#form-register').removeClass('hidden'); $('#form-login').addClass('hidden');
+    $('#tab-reg').addClass('primary'); $('#tab-login').removeClass('primary');
+  }
+}
+function doLogin() {
+  var u = $('#login-username').val().trim(), p = $('#login-password').val();
+  if (!u || !p) { toast('请输入账号和密码', 'err'); return; }
+  API.post('/auth/login', { username: u, password: p }).then(function (res) {
+    if (res.code === 0) {
+      API.loginSet(res.data); toast('登录成功', 'ok');
+      var role = res.data.role || 0;
+      setTimeout(function () { location.href = (role > 0) ? '/admin' : '/'; }, 300);
+    } else { toast(res.msg || '登录失败', 'err'); }
+  });
+}
+function doRegister() {
+  var u = $('#reg-username').val().trim(), n = $('#reg-nickname').val().trim(), p = $('#reg-password').val();
+  if (!u || !p) { toast('请填写账号和密码', 'err'); return; }
+  API.post('/auth/register', { username: u, password: p, nickname: n }).then(function (res) {
+    if (res.code === 0) { toast('注册成功，请登录', 'ok'); switchTab('login'); $('#login-username').val(u); }
+    else { toast(res.msg || '注册失败', 'err'); }
+  });
+}
+</script>
+</body>
+</html>

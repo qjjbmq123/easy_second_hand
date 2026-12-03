@@ -1,0 +1,18 @@
+广告位使用说明
+================================
+
+1. 把广告图片放到本目录（static/img/ads），支持 jpg / jpeg / png / gif / svg。
+   例如：ad1.jpg、ad2.jpg
+
+2. （可选）编辑 ads.json，为每张图配置标题和跳转链接：
+   [
+     {"image": "ad1.jpg", "title": "广告标题", "link": "https://example.com"},
+     {"image": "ad2.jpg", "title": "广告标题2", "link": "https://example.com/2"}
+   ]
+   - image：图片文件名（必填）
+   - title：广告标题（可选，用于 alt 提示）
+   - link：点击跳转链接（可选，留空则不可点击）
+
+3. 保存后刷新页面即可生效（后端每次请求都会重新扫描目录，无需重启服务）。
+
+4. 无广告图片时，前端侧边栏显示“广告位”占位框。

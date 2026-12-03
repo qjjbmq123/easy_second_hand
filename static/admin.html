@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运营控制台 - 悠闲二手流转平台</title>
+<link rel="stylesheet" href="/static/css/style.css?v=34">
+<link rel="stylesheet" href="/static/css/admin.css?v=34">
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">悠闲二手<span class="muted">· 运营控制台</span></div>
+  <nav>
+    <a href="/" target="_blank">C 端商城</a>
+  </nav>
+  <div class="user" id="user-area"></div>
+</div>
+
+<div class="admin-shell">
+  <div class="sidebar" id="sidebar">
+    <div class="menu">
+      <a href="javascript:void(0)" class="active" data-page="dash" onclick="switchPage('dash')"><span class="ico">▦</span><span>控制台首页</span></a>
+      <a href="javascript:void(0)" data-page="goods" onclick="switchPage('goods')"><span class="ico">☑</span><span>商品审核</span></a>
+      <a href="javascript:void(0)" data-page="wo" onclick="switchPage('wo')"><span class="ico">⚖</span><span>工单纠纷处理</span></a>
+      <a href="javascript:void(0)" data-page="agent" onclick="switchPage('agent')"><span class="ico">✦</span><span>Agent 调试面板</span></a>
+      <a href="javascript:void(0)" data-page="users" onclick="switchPage('users')"><span class="ico">👤</span><span>用户管理</span></a>
+      <a href="javascript:void(0)" data-page="usage" onclick="switchPage('usage')"><span class="ico">📊</span><span>用量日志</span></a>
+      <a href="javascript:void(0)" data-page="kb" onclick="switchPage('kb')" id="menu-kb"><span class="ico">🗂</span><span>向量库管理</span></a>
+      <a href="javascript:void(0)" data-page="system" onclick="switchPage('system')" id="menu-system"><span class="ico">⚙</span><span>系统模型配置</span></a>
+      <a href="javascript:void(0)" data-page="version" onclick="switchPage('version')" id="menu-version"><span class="ico">🔖</span><span>版本管理</span></a>
+    </div>
+    <button class="toggle-btn" onclick="toggleSidebar()">⟨</button>
+  </div>
+
+  <div class="main-area">
+    <!-- 首页 -->
+    <div id="page-dash" class="page active">
+      <div class="stats" id="stats"></div>
+      <div class="panel"><div class="head">欢迎使用</div><div class="body">
+        <p>本控制台面向运营 / 客服 / 审核人员。AI 估价、文案、摘要均<b>仅供辅助参考</b>，不构成定价与判责依据；违禁、高风险商品与工单必须人工复核。</p>
+        <p class="muted mt8" id="ai-mode-note"></p>
+      </div></div>
+      <div class="panel"><div class="head">版本</div><div class="body">
+        <p>当前版本：<b id="dash-version">-</b></p>
+        <button class="btn sm primary mt8" onclick="updateVersion()">更新到最新版本</button>
+      </div></div>
+    </div>
+
+    <!-- 商品审核 -->
+    <div id="page-goods" class="page">
+      <div class="panel">
+        <div class="head">商品审核 <select id="goods-status" onchange="loadGoodsAudit()">
+          <option value="">全部状态</option>
+          <option value="1">待AI预审</option>
+          <option value="2">待人工审核</option>
+          <option value="3">已上架</option>
+        </select></div>
+        <div class="body"><table><thead><tr><th>ID</th><th>标题</th><th>价格</th><th>状态</th><th>风险标记</th><th>操作</th></tr></thead>
+        <tbody id="goods-audit-body"></tbody></table>
+        <div class="pagination" id="goods-pager"></div></div>
+      </div>
+    </div>
+
+    <!-- 工单 -->
+    <div id="page-wo" class="page">
+      <div class="panel">
+        <div class="head">纠纷工单 <select id="wo-status" onchange="loadWorkorders()">
+          <option value="">全部</option><option value="0">待处理</option><option value="1">处理中</option><option value="2">已结案</option>
+        </select></div>
+        <div class="body"><table><thead><tr><th>ID</th><th>提交人</th><th>描述</th><th>状态</th><th>AI 摘要</th><th>操作</th></tr></thead>
+        <tbody id="wo-body"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- Agent 调试 -->
+    <div id="page-agent" class="page">
+      <div class="panel">
+        <div class="head">Agent 调试面板</div>
+        <div class="body">
+          <div class="flex" style="gap:10px;margin-bottom:10px;">
+            <select id="agent-mode" style="width:180px;padding:8px;border:1px solid var(--border);border-radius:6px;">
+              <option value="auto">自动意图路由</option>
+              <option value="gen_content">商品文案生成</option>
+              <option value="estimate_price">行情估价</option>
+              <option value="guide_chat">导购问答</option>
+              <option value="dispute_summary">纠纷摘要</option>
+            </select>
+            <input id="agent-input" placeholder="输入内容，如：预算1500要成色好的二手笔记本" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:6px;">
+            <button class="btn primary" onclick="runAgent()">运行</button>
+          </div>
+          <div class="agent-chat" id="agent-out"><div class="muted">SSE 流式输出将显示在这里…</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 用户管理 -->
+    <div id="page-users" class="page">
+      <div class="panel">
+        <div class="head">用户管理</div>
+        <div class="body"><table><thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>注册时间</th><th>设置角色</th></tr></thead>
+        <tbody id="users-body"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- 用量日志 -->
+    <div id="page-usage" class="page">
+      <div class="panel">
+        <div class="head">AI 调用日志</div>
+        <div class="body"><table><thead><tr><th>ID</th><th>用户</th><th>业务链</th><th>模型</th><th>输入/输出Token</th><th>状态</th><th>时间</th></tr></thead>
+        <tbody id="usage-body"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- 向量库 -->
+    <div id="page-kb" class="page">
+      <div class="panel">
+        <div class="head">向量库管理</div>
+        <div class="body">
+          <div id="kb-status" class="card"></div>
+          <button class="btn primary" onclick="rebuildKb()">重建 FAISS 索引</button>
+          <p class="ai-note mt8">重建采用临时索引原子替换，重建期间检索不中断。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 系统配置 -->
+    <div id="page-system" class="page">
+      <div class="panel">
+        <div class="head">系统模型配置（密钥只存 .env，不入库）</div>
+        <div class="body">
+          <div id="sys-config" class="card"></div>
+          <div class="flex" style="gap:10px;margin-top:10px;flex-wrap:wrap;">
+            <button class="btn sm" onclick="testConn('dashscope')">测试 DashScope</button>
+            <button class="btn sm" onclick="testConn('ollama')">测试 Ollama</button>
+            <button class="btn sm" onclick="testConn('tavily')">测试 Tavily</button>
+            <button class="btn sm" onclick="testConn('mineru')">测试 MinerU</button>
+          </div>
+          <div id="conn-result" class="ai-out hidden mt16"></div>
+        </div>
+      </div>
+    </div>
+    <div id="page-version" class="page">
+      <div class="panel">
+        <div class="head">版本管理
+          <button class="btn sm primary" onclick="updateVersion()">更新到最新版本</button>
+        </div>
+        <div class="body">
+          <p class="muted" style="font-size:13px;margin-bottom:10px;">当前版本：<b id="ver-current"></b></p>
+          <table>
+            <thead><tr><th>版本号</th><th>更新说明</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+            <tbody id="ver-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-panel" id="right-panel">
+    <button class="btn sm" onclick="toggleRight()">收起 »</button>
+    <h3 class="mt8">AI 运行参数</h3>
+    <div id="right-ai"></div>
+    <h3 class="mt16">配额说明</h3>
+    <p class="muted" style="font-size:12px;line-height:1.8;">
+      配额耗尽仅阻断 AI 文案生成、行情估价；商品浏览、聊天、下单不受影响。可在系统配置中调整默认配额。
+    </p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
+<script src="/static/js/api.js?v=34"></script>
+<script src="/static/js/admin.js?v=34"></script>
+</body>
+</html>

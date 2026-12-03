@@ -1,0 +1,258 @@
+/* 运营控制台逻辑 */
+var G_STATUS = { 0: '草稿', 1: '待AI预审', 2: '待人工审核', 3: '已上架', 4: '已售出', 5: '已下架' };
+var WO_STATUS = { 0: '待处理', 1: '处理中', 2: '已结案' };
+var ROLE = { 0: '普通用户', 1: '客服', 2: '管理员' };
+
+$(function () {
+  var u = API.user();
+  if (!u || u.role < 1) { location.href = '/login'; return; }
+  $('#user-area').html('<span>' + API.esc(u.nickname || u.username) + '（' + ROLE[u.role] + '）</span>' +
+    '<a href="javascript:void(0)" onclick="API.logout();location.href=\'/login\'" class="muted">退出</a>');
+  if (u.role < 2) { $('#menu-kb, #menu-system, #menu-version').hide(); }
+  loadDash();
+  loadRight();
+});
+
+function switchPage(name) {
+  $('.page').removeClass('active');
+  $('#page-' + name).addClass('active');
+  $('.sidebar .menu a').removeClass('active');
+  $('.sidebar .menu a[data-page=' + name + ']').addClass('active');
+  if (name === 'goods') loadGoodsAudit();
+  if (name === 'wo') loadWorkorders();
+  if (name === 'users') loadUsers();
+  if (name === 'usage') loadUsage();
+  if (name === 'kb') loadKb();
+  if (name === 'system') loadSys();
+  if (name === 'version') loadVersions();
+}
+function toggleSidebar() { $('#sidebar').toggleClass('collapsed'); }
+function toggleRight() { $('#right-panel').toggleClass('collapsed'); }
+
+function stat(n, l) { return '<div class="stat"><div class="num">' + n + '</div><div class="lbl">' + l + '</div></div>'; }
+
+function loadDash() {
+  API.get('/admin/stats').then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var d = res.data;
+    $('#stats').html(
+      stat(d.user_total, '注册用户') + stat(d.goods_on_shelf, '在售商品') +
+      stat(d.goods_wait_audit, '待审核商品') + stat(d.order_total, '订单总数') +
+      stat(d.workorder_open, '未结工单') + stat(d.kb_slice, '知识库切片'));
+    $('#ai-mode-note').text('当前 AI 模式：' + (d.ai_mode === 'real' ? '真实大模型' : '离线模拟（无密钥，演示可用）') + '。');
+    API.get('/admin/version/list').then(function (r) {
+      if (r.code === 0) $('#dash-version').text(r.data.current);
+    });
+  });
+}
+
+function loadRight() {
+  API.get('/admin/system/config').then(function (res) {
+    if (res.code !== 0) return;
+    var ai = res.data.ai_runtime || {};
+    var k = function (v) { return v ? '<span class="tag ok">已配置</span>' : '<span class="tag">未配置</span>'; };
+    $('#right-ai').html(
+      '<p class="muted">AI 模式：<b>' + (ai.ai_mode === 'real' ? '真实' : '模拟') + '</b></p>' +
+      '<p class="muted">大模型：<b>' + API.esc(ai.llm_provider) + '</b></p>' +
+      '<p class="muted">DashScope 模型：' + API.esc(ai.dashscope_model) + '</p>' +
+      '<p class="muted">Ollama 模型：' + API.esc(ai.ollama_model) + '</p>' +
+      '<p class="muted">DashScope Key：' + k(ai.dashscope_key_set) + '</p>' +
+      '<p class="muted">Tavily Key：' + k(ai.tavily_key_set) + '</p>' +
+      '<p class="muted">MinerU Token：' + k(ai.mineru_token_set) + '</p>');
+  });
+}
+
+/* 商品审核 */
+function loadGoodsAudit(page) {
+  var st = $('#goods-status').val();
+  API.get('/admin/goods/list', { status: st || undefined, page: page || 1, page_size: 20 }).then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var html = '';
+    (res.data.list || []).forEach(function (g) {
+      var risk = g.ai_risk_tag ? '<span class="tag risk">' + API.esc(g.ai_risk_tag) + '</span>' : '<span class="tag ok">无</span>';
+      var act = '';
+      if (g.status === 1 || g.status === 2) {
+        act = '<button class="btn sm ok" onclick="auditGoods(' + g.id + ',\'PASS\')">通过</button> ' +
+          '<button class="btn sm danger" onclick="auditGoods(' + g.id + ',\'REJECT\')">拒绝</button>';
+      }
+      html += '<tr><td>' + g.id + '</td><td>' + API.esc(g.title || '未命名') + '</td><td>¥' + g.price + '</td>' +
+        '<td>' + (G_STATUS[g.status] || g.status) + '</td><td>' + risk + '</td><td>' + act + '</td></tr>';
+    });
+    $('#goods-audit-body').html(html || '<tr><td colspan="6" class="muted">暂无数据</td></tr>');
+  });
+}
+function auditGoods(id, result) {
+  var reason = '';
+  if (result === 'REJECT') { reason = prompt('请输入拒绝原因：', ''); if (reason === null) return; }
+  API.post('/admin/goods/audit/' + id, { audit_result: result, reject_reason: reason }).then(function (res) {
+    if (res.code === 0) { toast('已' + (result === 'PASS' ? '通过' : '拒绝'), 'ok'); loadGoodsAudit(); loadDash(); }
+    else toast(res.msg, 'err');
+  });
+}
+
+/* 工单 */
+function loadWorkorders(page) {
+  var st = $('#wo-status').val();
+  API.get('/admin/workorder/list', { status: st || undefined, page: page || 1, page_size: 20 }).then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var html = '';
+    (res.data.list || []).forEach(function (w) {
+      var sum = w.ai_summary ? '<span class="tag blue">已生成</span>' : '<span class="tag">未生成</span>';
+      var act = '';
+      if (w.status !== 2) {
+        act = '<button class="btn sm" onclick="woSummary(' + w.id + ')">AI 摘要</button> ' +
+          '<button class="btn sm ok" onclick="woClose(' + w.id + ')">结案</button>';
+      }
+      html += '<tr><td>' + w.id + '</td><td>' + API.esc(w.user_nickname || '') + '</td>' +
+        '<td>' + (w.goods_id ? '【商品#' + w.goods_id + '】' : '') + API.esc(w.description || '').substring(0, 40) + '</td>' +
+        '<td>' + (WO_STATUS[w.status] || w.status) + '</td><td>' + sum + '</td><td>' + act + '</td></tr>';
+    });
+    $('#wo-body').html(html || '<tr><td colspan="6" class="muted">暂无工单</td></tr>');
+  });
+}
+function woSummary(id) {
+  API.post('/admin/workorder/summary/' + id).then(function (res) {
+    if (res.code === 0) { alert(res.data.ai_summary); loadWorkorders(); }
+    else toast(res.msg, 'err');
+  });
+}
+function woClose(id) {
+  var r = prompt('请输入结案处理结果：', '');
+  if (r === null) return;
+  API.post('/admin/workorder/close/' + id, { close_result: r }).then(function (res) {
+    if (res.code === 0) { toast('已结案', 'ok'); loadWorkorders(); loadDash(); }
+    else toast(res.msg, 'err');
+  });
+}
+
+/* Agent 调试 */
+function runAgent() {
+  var input = $('#agent-input').val().trim();
+  if (!input) { toast('请输入内容', 'err'); return; }
+  var mode = $('#agent-mode').val();
+  var $out = $('#agent-out');
+  $out.append('<div class="role">👤 ' + API.esc(input) + '</div>');
+  $out.append('<div class="step">⏳ 处理中…</div>');
+  $out.scrollTop(99999);
+  var buf = '';
+  API.sse({ ai_mode: mode, user_input: input }, {
+    onMeta: function (d) { $out.find('.step').last().text('会话 ' + (d.session_id || '')); $out.scrollTop(99999); },
+    onThinking: function (d) { $out.append('<div class="step">' + API.esc(d.step || '') + '</div>'); $out.scrollTop(99999); },
+    onTool: function (d) {
+      var s = d.result ? JSON.stringify(d.result) : '';
+      $out.append('<div class="tool">🔧 ' + API.esc(d.tool_name || '') + ' ' + API.esc(s).substring(0, 200) + '</div>');
+      $out.scrollTop(99999);
+    },
+    onDelta: function (d) { buf += d.content || ''; },
+    onDone: function () {
+      $out.append('<div class="role ai">🤖 输出：</div><pre>' + API.esc(buf) + '</pre>');
+      $out.scrollTop(99999);
+    },
+    onError: function (d) {
+      $out.append('<div class="step" style="color:#f87171;">✖ ' + (d.msg || '错误') + '</div>');
+      $out.scrollTop(99999);
+    }
+  });
+}
+
+/* 用户管理 */
+function loadUsers(page) {
+  API.get('/admin/user/list', { page: page || 1, page_size: 20 }).then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var html = '';
+    (res.data.list || []).forEach(function (u) {
+      html += '<tr><td>' + u.id + '</td><td>' + API.esc(u.username) + '</td><td>' + API.esc(u.nickname) + '</td>' +
+        '<td>' + (ROLE[u.role] || u.role) + '</td><td>' + u.create_time + '</td>' +
+        '<td><select onchange="changeRole(' + u.id + ',this.value)">' +
+        '<option value="0"' + (u.role === 0 ? ' selected' : '') + '>普通用户</option>' +
+        '<option value="1"' + (u.role === 1 ? ' selected' : '') + '>客服</option>' +
+        '<option value="2"' + (u.role === 2 ? ' selected' : '') + '>管理员</option></select></td></tr>';
+    });
+    $('#users-body').html(html || '<tr><td colspan="6" class="muted">暂无用户</td></tr>');
+  });
+}
+function changeRole(id, role) {
+  API.put('/admin/user/role/' + id, { role: parseInt(role) }).then(function (res) {
+    if (res.code === 0) toast('已更新', 'ok'); else { toast(res.msg, 'err'); loadUsers(); }
+  });
+}
+
+/* 用量日志 */
+function loadUsage(page) {
+  API.get('/admin/usage/log', { page: page || 1, page_size: 20 }).then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var html = '';
+    (res.data.list || []).forEach(function (l) {
+      html += '<tr><td>' + l.id + '</td><td>' + l.user_id + '</td><td>' + API.esc(l.chain_name) + '</td>' +
+        '<td>' + API.esc(l.model_name) + '</td><td>' + l.input_tokens + ' / ' + l.output_tokens + '</td>' +
+        '<td>' + (l.status === 0 ? '<span class="tag ok">成功</span>' : '<span class="tag risk">失败</span>') + '</td>' +
+        '<td>' + l.create_time + '</td></tr>';
+    });
+    $('#usage-body').html(html || '<tr><td colspan="7" class="muted">暂无日志</td></tr>');
+  });
+}
+
+/* 向量库 */
+function loadKb() {
+  API.get('/admin/kb/index/status').then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var d = res.data;
+    $('#kb-status').html(
+      '<p>索引存在：<b>' + (d.index_exist ? '是' : '否') + '</b></p>' +
+      '<p>切片总数：<b>' + d.slice_total + '</b></p>' +
+      '<p>最近构建：' + API.esc(d.last_build_time || '') + '</p>' +
+      '<p>检索后端：<b>' + API.esc(d.backend) + '</b></p>');
+  });
+}
+function rebuildKb() {
+  API.post('/admin/kb/rebuild_index').then(function (res) {
+    if (res.code === 0) { toast('重建任务已提交：' + res.data.task_id, 'ok'); setTimeout(loadKb, 1500); setTimeout(loadDash, 2000); }
+    else toast(res.msg, 'err');
+  });
+}
+
+/* 系统配置 */
+function loadSys() {
+  API.get('/admin/system/config').then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var d = res.data; delete d.ai_runtime;
+    $('#sys-config').html('<pre style="white-space:pre-wrap;font-size:12px;">' + API.esc(JSON.stringify(d, null, 2)) + '</pre>');
+  });
+}
+function testConn(t) {
+  var $o = $('#conn-result').removeClass('hidden').text('正在测试 ' + t + ' …');
+  API.post('/admin/system/test_conn', { test_target: t }).then(function (res) {
+    if (res.code === 0) { $o.text((res.data.ok ? '✅ 连通正常' : '❌ 未连通') + '　' + (res.data.msg || '')); }
+    else $o.text('测试失败：' + res.msg);
+  });
+}
+function loadVersions() {
+  API.get('/admin/version/list').then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var cur = res.data.current, list = res.data.list || [];
+    $('#ver-current').text(cur);
+    var html = '';
+    list.forEach(function (v) {
+      var isCur = v.version === cur;
+      html += '<tr><td>' + API.esc(v.version) + '</td><td>' + API.esc(v.note || '') + '</td>' +
+        '<td>' + (isCur ? '<span class="tag ok">当前</span>' : '<span class="tag">历史</span>') + '</td>' +
+        '<td>' + v.create_time + '</td>' +
+        '<td>' + (isCur ? '' : '<button class="btn sm" onclick="rollbackVersion(\'' + API.esc(v.version) + '\')">回退</button>') + '</td></tr>';
+    });
+    $('#ver-body').html(html || '<tr><td colspan="5" class="muted">暂无版本</td></tr>');
+  });
+}
+function rollbackVersion(version) {
+  if (!confirm('确认回退到版本「' + version + '」？')) return;
+  API.post('/admin/version/rollback', { version: version }).then(function (res) {
+    if (res.code === 0) { toast('已回退到 ' + version, 'ok'); loadVersions(); }
+    else toast(res.msg, 'err');
+  });
+}
+function updateVersion() {
+  if (!confirm('确认更新到最新版本？')) return;
+  API.post('/admin/version/update').then(function (res) {
+    if (res.code === 0) { toast('已更新：' + res.data.current, 'ok'); loadVersions(); }
+    else toast(res.msg, 'err');
+  });
+}

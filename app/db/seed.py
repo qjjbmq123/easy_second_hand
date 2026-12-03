@@ -1,0 +1,196 @@
+# -*- coding: utf-8 -*-
+"""数据库初始化 + 种子数据。"""
+import json
+
+from app import config
+from app.core.auth import PasswordUtil
+from app.db import database as db
+from app.models.constants import (
+    AttachParseStatus, AttachType, GoodsStatus, OrderStatus, SourceType, UserRole,
+)
+
+# 平台交易规则（向量化入库，供导购/客服问答检索）
+PLATFORM_RULES = [
+    "平台交易规则：本平台所有交易建议通过站内聊天沟通并保留记录，请勿脱离平台私下转账交易，谨防诈骗。",
+    "发货规则：卖家应在订单状态变更为待发货后48小时内发货，并在聊天中提供物流单号；逾期买家可申请退款。",
+    "退款规则：买家收货后如商品与描述严重不符，可在7日内发起退款申请；平台客服将介入核实聊天记录与举证材料。",
+    "验机建议：购买二手数码产品建议当面验机或录制开箱视频，重点检查屏幕、电池、进水、维修史与序列号。",
+    "禁售清单：平台禁止交易管制刀具、枪支弹药、毒品、假币、盗版、发票代开等违禁物品；违者封号并上报。",
+    "隐私保护：请勿在商品描述或聊天中公开手机号、身份证号、银行卡号等个人敏感信息。",
+    "纠纷处理：发生纠纷时请在订单详情中提交工单并上传聊天截图、购买凭证等举证材料，AI 摘要仅供客服参考。",
+]
+
+
+def _seed_categories():
+    if db.query_one("SELECT id FROM category LIMIT 1"):
+        return
+    cats = [
+        (1, "数码产品", 0, 1),
+        (2, "手机", 1, 1),
+        (3, "笔记本", 1, 2),
+        (4, "平板", 1, 3),
+        (5, "摄影摄像", 1, 4),
+        (6, "家用电器", 0, 2),
+        (7, "厨房电器", 6, 1),
+        (8, "生活电器", 6, 2),
+        (9, "图书音像", 0, 3),
+        (10, "服饰鞋包", 0, 4),
+        (11, "运动户外", 0, 5),
+        (12, "家居家具", 0, 6),
+        (13, "其他闲置", 0, 7),
+    ]
+    for cid, name, pid, sort in cats:
+        db.execute(
+            "INSERT INTO category(id, name, parent_id, sort) VALUES(?,?,?,?)",
+            (cid, name, pid, sort),
+        )
+
+
+def _seed_users():
+    if db.query_one("SELECT id FROM user LIMIT 1"):
+        return
+    pwd = PasswordUtil.hash_password("p@ssw0rd")
+    users = [
+        ("admin", "平台管理员", UserRole.ADMIN),
+        ("service", "平台客服小悠", UserRole.CUSTOMER_SERVICE),
+        ("demo", "演示买家", UserRole.COMMON_USER),
+        ("seller", "演示卖家", UserRole.COMMON_USER),
+    ]
+    for username, nickname, role in users:
+        uid = db.execute(
+            "INSERT INTO user(username, password_hash, nickname, role) VALUES(?,?,?,?)",
+            (username, pwd, nickname, role),
+        )
+        db.execute(
+            "INSERT INTO user_quota(user_id, gen_content_count, estimate_count) VALUES(?,?,?)",
+            (uid, config.DEFAULT_GEN_CONTENT_QUOTA, config.DEFAULT_ESTIMATE_QUOTA),
+        )
+
+
+def _seed_config():
+    defaults = {
+        "site_name": "悠闲二手流转平台",
+        "slogan": "AI 辅助 · 安心流转",
+        "gen_content_default": config.DEFAULT_GEN_CONTENT_QUOTA,
+        "estimate_default": config.DEFAULT_ESTIMATE_QUOTA,
+        "notice": "AI 估价、文案、摘要仅供辅助参考，不构成定价与判责依据。",
+    }
+    for k, v in defaults.items():
+        if not db.query_one("SELECT cfg_key FROM system_config WHERE cfg_key=?", (k,)):
+            db.execute(
+                "INSERT INTO system_config(cfg_key, cfg_value) VALUES(?,?)",
+                (k, json.dumps(v, ensure_ascii=False)),
+            )
+
+
+def _seed_goods():
+    if db.query_one("SELECT id FROM goods LIMIT 1"):
+        return
+    from app.db import demo_goods
+    from app.services import kb_service
+    for g in demo_goods.DEMO_GOODS:
+        gid = db.execute(
+            "INSERT INTO goods(user_id, category_id, title, price, condition_desc, trade_type,"
+            " description, status, ai_risk_tag, brand, model, free_shipping, condition_level, params_json)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (g["user_id"], g["category_id"], g["title"], g["price"], g["condition_desc"],
+             g["trade_type"], g["description"], g["status"], g["ai_risk_tag"], g["brand"],
+             g["model"], g["free_shipping"], g["condition_level"],
+             json.dumps(g.get("params") or [], ensure_ascii=False)))
+        first_aid = None
+        for name in (g.get("images") or []):
+            aid = db.execute(
+                "INSERT INTO goods_attachment(goods_id, attach_type, file_path, parse_status)"
+                " VALUES(?,?,?,?)",
+                (gid, AttachType.IMAGE, "/static/img/goods/" + name, AttachParseStatus.SUCCESS))
+            if first_aid is None:
+                first_aid = aid
+        if first_aid and g["status"] == GoodsStatus.ON_SHELF:
+            kb_service.add_slices(SourceType.GOODS_ATTACH, first_aid, None,
+                                  (g["title"] or "") + " " + (g["description"] or ""))
+
+
+def _seed_rules_and_index():
+    """平台规则入库并构建向量索引。"""
+    if db.query_one("SELECT id FROM kb_slice WHERE source_type=?", (SourceType.RULE_DOC,)):
+        return
+    # 延迟导入，避免启动循环依赖
+    from app.services import kb_service
+    for i, text in enumerate(PLATFORM_RULES):
+        kb_service.add_slices(SourceType.RULE_DOC, i + 1, None, text)
+    kb_service.persist_index()
+
+
+def _seed_demo_activity():
+    """演示历史数据：收货地址、聊天记录（含未读）、历史订单。"""
+    demo = db.query_one("SELECT id FROM user WHERE username='demo'")
+    seller = db.query_one("SELECT id FROM user WHERE username='seller'")
+    if not demo or not seller:
+        return
+    demo_id, seller_id = demo["id"], seller["id"]
+    # 收货地址
+    if not db.query_one("SELECT id FROM user_address WHERE user_id=?", (demo_id,)):
+        db.execute(
+            "INSERT INTO user_address(user_id, receiver_name, phone, province, city, detail, is_default)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (demo_id, "演示买家", "13800138000", "福建省", "漳州市", "闽南师范大学 学生公寓 1 栋 101", 1))
+    # 聊天记录（最后两条为未读）
+    if not db.query_one("SELECT id FROM chat_message LIMIT 1"):
+        msgs = [
+            (demo_id, seller_id, "你好，请问 iPhone 还在吗？", 1),
+            (seller_id, demo_id, "在的，成色如图，功能都正常。", 1),
+            (demo_id, seller_id, "能包邮吗？", 1),
+            (seller_id, demo_id, "可以，偏远地区除外。", 1),
+            (demo_id, seller_id, "好的，那我下单了。", 1),
+            (seller_id, demo_id, "好的，今天安排发货。", 0),
+            (seller_id, demo_id, "另外这台也看看吧，成色更好。", 0),
+        ]
+        for f, t, c, r in msgs:
+            db.execute(
+                "INSERT INTO chat_message(from_uid, to_uid, msg_type, content, is_read) VALUES(?,?,?,?,?)",
+                (f, t, 0, c, r))
+    # 历史订单（各状态）
+    if not db.query_one('SELECT id FROM "order" LIMIT 1'):
+        address_json = json.dumps({
+            "receiver_name": "演示买家", "phone": "13800138000",
+            "province": "福建省", "city": "漳州市", "detail": "闽南师范大学 学生公寓 1 栋 101",
+        }, ensure_ascii=False)
+        items = [
+            ("小米平板 6 128G 灰色", OrderStatus.COMPLETED),
+            ("XIANKE/先科 电饭煲", OrderStatus.WAIT_RECEIVE),
+            ("Apple/苹果 iPhone 16 Pro", OrderStatus.WAIT_PAY),
+        ]
+        for i, (title, status) in enumerate(items, 1):
+            g = db.query_one("SELECT id, price FROM goods WHERE title=? AND is_deleted=0", (title,))
+            if not g:
+                continue
+            order_no = "ORD20261117%03d" % (100 + i)
+            db.execute(
+                'INSERT INTO "order"(buyer_id, seller_id, goods_id, order_no, pay_price, status, address_json)'
+                ' VALUES(?,?,?,?,?,?,?)',
+                (demo_id, seller_id, g["id"], order_no, g["price"], status, address_json))
+            db.execute("UPDATE goods SET status=? WHERE id=?", (GoodsStatus.SOLD_OUT, g["id"]))
+
+
+def _seed_versions():
+    if db.query_one("SELECT id FROM app_version LIMIT 1"):
+        return
+    for v, note, cur in [
+        ("v1.0.0", "初始版本：商品/订单/聊天基础功能", 0),
+        ("v1.1.0", "新增 AI 文案生成与行情估价", 0),
+        ("v1.2.0", "新增收藏、个性化推荐、卖家店铺、商品举报", 0),
+        ("v2.0.0", "新增参数表、模拟支付、侧边广告位、消息红点提醒", 1),
+    ]:
+        db.execute("INSERT INTO app_version(version, note, is_current) VALUES(?,?,?)",
+                   (v, note, cur))
+
+
+def seed_if_empty():
+    """幂等初始化：首次启动写入种子数据。"""
+    _seed_categories()
+    _seed_users()
+    _seed_config()
+    _seed_goods()
+    _seed_rules_and_index()
+    _seed_demo_activity()
+    _seed_versions()

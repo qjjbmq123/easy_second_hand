@@ -1,0 +1,177 @@
+# -*- coding: utf-8 -*-
+"""用户账号、地址服务。"""
+from datetime import datetime, timedelta
+
+from app import config
+from app.core.auth import JwtUtil, PasswordUtil
+from app.core.exceptions import AuthException, BizException, NotFoundException
+from app.db import database as db
+from app.models.constants import UserRole
+
+LOGIN_MAX_FAIL = 5
+LOCK_MINUTES = 10
+
+
+def _public(user):
+    if not user:
+        return None
+    return {"user_id": user["id"], "username": user["username"], "nickname": user["nickname"],
+            "avatar": user["avatar"], "role": user["role"],
+            "gender": user.get("gender") or 0, "birthday": user.get("birthday") or "",
+            "email": user.get("email") or "", "phone": user.get("phone") or ""}
+
+
+def register(username, password, nickname):
+    username = (username or "").strip()
+    nickname = (nickname or "").strip() or username
+    if not username or not password:
+        raise BizException("用户名和密码不能为空", 400)
+    if len(password) < 6:
+        raise BizException("密码至少 6 位", 400)
+    exists = db.query_one("SELECT id FROM user WHERE username=? AND is_deleted=0", (username,))
+    if exists:
+        raise BizException("用户名已存在", 400)
+    uid = db.execute(
+        "INSERT INTO user(username, password_hash, nickname, role) VALUES(?,?,?,?)",
+        (username, PasswordUtil.hash_password(password), nickname, UserRole.COMMON_USER),
+    )
+    db.execute("INSERT INTO user_quota(user_id, gen_content_count, estimate_count) VALUES(?,?,?)",
+               (uid, config.DEFAULT_GEN_CONTENT_QUOTA, config.DEFAULT_ESTIMATE_QUOTA))
+    return {"user_id": uid, "username": username, "nickname": nickname, "role": 0}
+
+
+def login(username, password):
+    user = db.query_one("SELECT * FROM user WHERE username=? AND is_deleted=0", (username,))
+    if not user:
+        raise AuthException("用户名或密码错误")
+    if user.get("lock_until"):
+        try:
+            lock_until = datetime.strptime(user["lock_until"], "%Y-%m-%d %H:%M:%S")
+            if lock_until > datetime.now():
+                raise BizException("账号已锁定，请 10 分钟后再试", 400)
+        except ValueError:
+            pass
+    if not PasswordUtil.verify_password(password, user["password_hash"]):
+        fail_cnt = (user["login_fail_cnt"] or 0) + 1
+        if fail_cnt >= LOGIN_MAX_FAIL:
+            lock_until = (datetime.now() + timedelta(minutes=LOCK_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
+            db.execute("UPDATE user SET login_fail_cnt=0, lock_until=? WHERE id=?", (lock_until, user["id"]))
+            raise BizException("连续失败次数过多，账号锁定 10 分钟", 400)
+        db.execute("UPDATE user SET login_fail_cnt=? WHERE id=?", (fail_cnt, user["id"]))
+        raise AuthException("用户名或密码错误")
+    db.execute("UPDATE user SET login_fail_cnt=0, lock_until=NULL WHERE id=?", (user["id"],))
+    token = JwtUtil.create_token(user["id"], user["role"])
+    return {"token": token, "user_id": user["id"], "username": user["username"],
+            "role": user["role"], "nickname": user["nickname"]}
+
+
+def get_info(user_id):
+    return _public(db.query_one("SELECT * FROM user WHERE id=?", (user_id,)))
+
+
+def update_info(user_id, nickname=None, avatar=None, gender=None, birthday=None,
+                email=None, phone=None):
+    sets, params = [], []
+    for col, val in (("nickname", nickname), ("avatar", avatar), ("birthday", birthday),
+                     ("email", email), ("phone", phone)):
+        if val is not None:
+            sets.append("%s=?" % col)
+            params.append(val)
+    if gender is not None:
+        sets.append("gender=?")
+        try:
+            params.append(int(gender))
+        except (TypeError, ValueError):
+            params.append(0)
+    if sets:
+        sets.append("update_time=datetime('now','localtime')")
+        params.append(user_id)
+        db.execute("UPDATE user SET %s WHERE id=?" % ", ".join(sets), tuple(params))
+    return get_info(user_id)
+
+
+def change_password(user_id, old_password, new_password):
+    if not new_password or len(new_password) < 6:
+        raise BizException("新密码至少 6 位", 400)
+    user = db.query_one("SELECT password_hash FROM user WHERE id=? AND is_deleted=0", (user_id,))
+    if not user:
+        raise NotFoundException("用户不存在")
+    if not PasswordUtil.verify_password(old_password, user["password_hash"]):
+        raise BizException("原密码错误", 400)
+    db.execute("UPDATE user SET password_hash=?, update_time=datetime('now','localtime') WHERE id=?",
+               (PasswordUtil.hash_password(new_password), user_id))
+    return {"ok": True}
+
+
+# ---------- 收货地址 ----------
+
+def list_address(user_id):
+    return db.query_all(
+        "SELECT id, receiver_name, phone, province, city, detail, is_default"
+        " FROM user_address WHERE user_id=? AND is_deleted=0 ORDER BY is_default DESC, id DESC",
+        (user_id,),
+    )
+
+
+def add_address(user_id, receiver_name, phone, province, city, detail, is_default=False):
+    if is_default:
+        db.execute("UPDATE user_address SET is_default=0 WHERE user_id=?", (user_id,))
+    aid = db.execute(
+        "INSERT INTO user_address(user_id, receiver_name, phone, province, city, detail, is_default)"
+        " VALUES(?,?,?,?,?,?,?)",
+        (user_id, receiver_name, phone, province, city, detail, 1 if is_default else 0),
+    )
+    return {"address_id": aid}
+
+
+def update_address(user_id, address_id, **fields):
+    addr = db.query_one("SELECT * FROM user_address WHERE id=? AND user_id=? AND is_deleted=0",
+                        (address_id, user_id))
+    if not addr:
+        raise NotFoundException("地址不存在")
+    if fields.get("is_default"):
+        db.execute("UPDATE user_address SET is_default=0 WHERE user_id=?", (user_id,))
+    sets = []
+    params = []
+    for k in ("receiver_name", "phone", "province", "city", "detail"):
+        if k in fields and fields[k] is not None:
+            sets.append("%s=?" % k)
+            params.append(fields[k])
+    if "is_default" in fields and fields["is_default"] is not None:
+        sets.append("is_default=?")
+        params.append(1 if fields["is_default"] else 0)
+    if sets:
+        sets.append("update_time=datetime('now','localtime')")
+        params.append(user_id)
+        params.append(address_id)
+        db.execute("UPDATE user_address SET %s WHERE user_id=? AND id=?" % ", ".join(sets), tuple(params))
+    return {"ok": True}
+
+
+def delete_address(user_id, address_id):
+    db.execute("UPDATE user_address SET is_deleted=1 WHERE id=? AND user_id=?", (address_id, user_id))
+    return {"ok": True}
+
+
+# ---------- 管理端 ----------
+
+def admin_list_users(page=1, page_size=20, keyword=""):
+    where = "WHERE is_deleted=0"
+    params = []
+    if keyword:
+        where += " AND (username LIKE ? OR nickname LIKE ?)"
+        params += ["%" + keyword + "%", "%" + keyword + "%"]
+    total = db.query_one("SELECT COUNT(*) AS c FROM user " + where, tuple(params))["c"]
+    rows = db.query_all(
+        "SELECT id, username, nickname, role, create_time FROM user " + where +
+        " ORDER BY id DESC LIMIT ? OFFSET ?",
+        tuple(params + [page_size, (page - 1) * page_size]),
+    )
+    return total, rows
+
+
+def admin_set_role(user_id, role):
+    if role not in (UserRole.COMMON_USER, UserRole.CUSTOMER_SERVICE, UserRole.ADMIN):
+        raise BizException("非法角色", 400)
+    db.execute("UPDATE user SET role=?, update_time=datetime('now','localtime') WHERE id=?", (role, user_id))
+    return {"ok": True}
