@@ -54,7 +54,7 @@ def list_address(current_user=Depends(auth_core.get_current_user)):
 def add_address(body: dict, current_user=Depends(auth_core.get_current_user)):
     return ok(user_service.add_address(
         current_user["user_id"], body.get("receiver_name"), body.get("phone"),
-        body.get("province"), body.get("city"), body.get("detail"),
+        body.get("province"), body.get("city"), body.get("district"), body.get("detail"),
         body.get("is_default", False)))
 
 

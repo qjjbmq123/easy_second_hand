@@ -18,6 +18,9 @@ $(function () {
   loadAds();
   initNotify();
   loadVersion();
+  loadRegions();
+  $('#addr-prov').on('change', function () { renderCitySelect(); });
+  $('#addr-city').on('change', function () { renderDistrictSelect(); });
   renderSearchPanel();
   $('#detail-img').on('dblclick', openLightbox);
   $(document).on('keydown', function (e) { if (e.key === 'Escape') closeLightbox(); });
@@ -543,7 +546,7 @@ function chooseAddress(cb) {
     if (!list.length) { toast('请先到「个人中心」添加收货地址', 'err'); showView('profile'); return; }
     var opts = list.map(function (a) {
       return '<label style="display:block;margin:8px 0;"><input type="radio" name="addr-pick" value="' + a.id + '" ' + (a.is_default ? 'checked' : '') + '> ' +
-        API.esc(a.receiver_name) + ' ' + API.esc(a.phone) + ' ' + API.esc(a.province || '') + API.esc(a.city || '') + API.esc(a.detail || '') + '</label>';
+        API.esc(a.receiver_name) + ' ' + API.esc(a.phone) + ' ' + API.esc(a.province || '') + API.esc(a.city || '') + API.esc(a.district || '') + API.esc(a.detail || '') + '</label>';
     }).join('');
     var $m = $('<div class="modal-overlay"></div>').appendTo('body');
     $m.append('<div class="card" style="width:420px;"><h3>选择收货地址</h3>' + opts +
@@ -1009,24 +1012,66 @@ function clearAiConfig() {
     else toast(res.msg, 'err');
   });
 }
+var REGIONS = [];
+function loadRegions() {
+  $.getJSON('/static/data/regions.json').then(function (data) {
+    REGIONS = data || [];
+    renderProvinceSelect();
+  });
+}
+function renderProvinceSelect(selected) {
+  var html = '<option value="">请选择省份</option>';
+  REGIONS.forEach(function (p) {
+    html += '<option value="' + API.esc(p.name) + '">' + API.esc(p.name) + '</option>';
+  });
+  $('#addr-prov').html(html);
+  if (selected) $('#addr-prov').val(selected);
+  renderCitySelect();
+}
+function renderCitySelect(selected) {
+  var prov = $('#addr-prov').val();
+  var p = REGIONS.find(function (x) { return x.name === prov; });
+  var cities = (p && p.children) || [];
+  var html = '<option value="">请选择市/县</option>';
+  cities.forEach(function (c) { html += '<option value="' + API.esc(c.name) + '">' + API.esc(c.name) + '</option>'; });
+  $('#addr-city').html(html);
+  if (selected) $('#addr-city').val(selected);
+  renderDistrictSelect();
+}
+function renderDistrictSelect(selected) {
+  var prov = $('#addr-prov').val();
+  var city = $('#addr-city').val();
+  var p = REGIONS.find(function (x) { return x.name === prov; });
+  var c = p && (p.children || []).find(function (x) { return x.name === city; });
+  var dists = (c && c.children) || [];
+  var html = '<option value="">请选择区/镇</option>';
+  dists.forEach(function (d) { html += '<option value="' + API.esc(d.name) + '">' + API.esc(d.name) + '</option>'; });
+  $('#addr-district').html(html);
+  if (selected) $('#addr-district').val(selected);
+}
 function loadAddresses() {
   API.get('/user/address').then(function (res) {
     if (res.code !== 0) return;
     var html = '';
     (res.data || []).forEach(function (a) {
       html += '<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 0;">' +
-        '<span>' + API.esc(a.receiver_name) + ' ' + API.esc(a.phone) + ' ' + API.esc(a.province || '') + API.esc(a.city || '') + API.esc(a.detail || '') + (a.is_default ? ' <span class="tag blue">默认</span>' : '') + '</span>' +
+        '<span>' + API.esc(a.receiver_name) + ' ' + API.esc(a.phone) + ' ' + API.esc(a.province || '') + API.esc(a.city || '') + API.esc(a.district || '') + API.esc(a.detail || '') + (a.is_default ? ' <span class="tag blue">默认</span>' : '') + '</span>' +
         '<button class="btn sm" onclick="delAddress(' + a.id + ')">删除</button></div>';
     });
     $('#addr-list').html(html || '<p class="muted">暂无地址</p>');
   });
 }
 function addAddress() {
+  var name = $('#addr-name').val().trim(), phone = $('#addr-phone').val().trim();
+  var prov = $('#addr-prov').val(), city = $('#addr-city').val(), dist = $('#addr-district').val();
+  var detail = $('#addr-detail').val().trim();
+  if (!name || !phone) { toast('请填写收货人和电话', 'err'); return; }
+  if (!prov || !city || !dist) { toast('请选择省/市/区', 'err'); return; }
   API.post('/user/address', {
-    receiver_name: $('#addr-name').val(), phone: $('#addr-phone').val(),
-    province: $('#addr-prov').val(), city: $('#addr-city').val(), detail: $('#addr-detail').val()
+    receiver_name: name, phone: phone,
+    province: prov, city: city, district: dist, detail: detail
   }).then(function (res) {
-    if (res.code === 0) { toast('已添加', 'ok'); $('#addr-name,#addr-phone,#addr-prov,#addr-city,#addr-detail').val(''); loadAddresses(); }
+    if (res.code === 0) { toast('已添加', 'ok'); $('#addr-name,#addr-phone,#addr-detail').val(''); $('#addr-prov').val(''); renderCitySelect(); loadAddresses(); }
     else toast(res.msg, 'err');
   });
 }

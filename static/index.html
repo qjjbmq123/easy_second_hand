@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>悠闲二手流转平台</title>
-<link rel="stylesheet" href="/static/css/style.css?v=36">
+<link rel="stylesheet" href="/static/css/style.css?v=37">
 </head>
 <body>
 <div class="topbar">
@@ -309,11 +309,12 @@
               <div><label>收货人</label><input type="text" id="addr-name"></div>
               <div><label>电话</label><input type="text" id="addr-phone"></div>
             </div>
-            <div class="row">
-              <div><label>省份</label><input type="text" id="addr-prov"></div>
-              <div><label>城市</label><input type="text" id="addr-city"></div>
+            <div class="row3">
+              <div><label>省份</label><select id="addr-prov"><option value="">请选择省份</option></select></div>
+              <div><label>市/县</label><select id="addr-city"><option value="">请选择市/县</option></select></div>
+              <div><label>区/镇</label><select id="addr-district"><option value="">请选择区/镇</option></select></div>
             </div>
-            <label>详细地址</label><input type="text" id="addr-detail">
+            <label>详细地址</label><input type="text" id="addr-detail" placeholder="街道、门牌号等（自由填写）">
             <button class="btn primary mt16" onclick="addAddress()">新增地址</button>
           </div>
         </div>
@@ -415,7 +416,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
-<script src="/static/js/api.js?v=36"></script>
-<script src="/static/js/main.js?v=36"></script>
+<script src="/static/js/api.js?v=37"></script>
+<script src="/static/js/main.js?v=37"></script>
 </body>
 </html>

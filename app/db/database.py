@@ -126,9 +126,13 @@ def _migrate():
         ("user", "birthday", "ALTER TABLE user ADD COLUMN birthday TEXT"),
         ("user", "email", "ALTER TABLE user ADD COLUMN email TEXT"),
         ("user", "phone", "ALTER TABLE user ADD COLUMN phone TEXT"),
+        ("user_address", "district", "ALTER TABLE user_address ADD COLUMN district TEXT DEFAULT ''"),
     ):
         if not _column_exists(table, col):
             execute(ddl)
+    # 老地址补区镇（演示地址：福建省漳州市 → 芗城区）
+    execute("UPDATE user_address SET district='芗城区' WHERE (district IS NULL OR district='')"
+            " AND province='福建省' AND city='漳州市'")
     # 演示商品品牌/型号回填（仅当为空时）
     for brand, model, like in (
         ("Apple", "iPhone 13", "自用 iPhone 13%"),

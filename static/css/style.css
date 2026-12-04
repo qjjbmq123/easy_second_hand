@@ -69,6 +69,7 @@ button{cursor:pointer;font-family:inherit;}
 }
 .form textarea{min-height:90px;resize:vertical;}
 .form .row{display:flex;gap:12px;}
+.form .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
 .form .row>div{flex:1;}
 
 /* 表格 */

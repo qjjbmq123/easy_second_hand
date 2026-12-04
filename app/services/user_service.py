@@ -107,19 +107,19 @@ def change_password(user_id, old_password, new_password):
 
 def list_address(user_id):
     return db.query_all(
-        "SELECT id, receiver_name, phone, province, city, detail, is_default"
+        "SELECT id, receiver_name, phone, province, city, district, detail, is_default"
         " FROM user_address WHERE user_id=? AND is_deleted=0 ORDER BY is_default DESC, id DESC",
         (user_id,),
     )
 
 
-def add_address(user_id, receiver_name, phone, province, city, detail, is_default=False):
+def add_address(user_id, receiver_name, phone, province, city, district, detail, is_default=False):
     if is_default:
         db.execute("UPDATE user_address SET is_default=0 WHERE user_id=?", (user_id,))
     aid = db.execute(
-        "INSERT INTO user_address(user_id, receiver_name, phone, province, city, detail, is_default)"
-        " VALUES(?,?,?,?,?,?,?)",
-        (user_id, receiver_name, phone, province, city, detail, 1 if is_default else 0),
+        "INSERT INTO user_address(user_id, receiver_name, phone, province, city, district, detail, is_default)"
+        " VALUES(?,?,?,?,?,?,?,?)",
+        (user_id, receiver_name, phone, province, city, district, detail, 1 if is_default else 0),
     )
     return {"address_id": aid}
 
@@ -133,7 +133,7 @@ def update_address(user_id, address_id, **fields):
         db.execute("UPDATE user_address SET is_default=0 WHERE user_id=?", (user_id,))
     sets = []
     params = []
-    for k in ("receiver_name", "phone", "province", "city", "detail"):
+    for k in ("receiver_name", "phone", "province", "city", "district", "detail"):
         if k in fields and fields[k] is not None:
             sets.append("%s=?" % k)
             params.append(fields[k])

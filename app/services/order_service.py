@@ -52,7 +52,8 @@ def create_order(buyer_id, goods_id, address_id):
     order_no = "ORD" + datetime.now().strftime("%Y%m%d%H%M%S") + str(random.randint(100, 999))
     address_json = json.dumps({
         "receiver_name": addr["receiver_name"], "phone": addr["phone"],
-        "province": addr["province"], "city": addr["city"], "detail": addr["detail"],
+        "province": addr["province"], "city": addr["city"],
+        "district": addr.get("district") or "", "detail": addr["detail"],
     }, ensure_ascii=False)
     oid = db.execute(
         "INSERT INTO \"order\"(buyer_id, seller_id, goods_id, order_no, pay_price, status, address_json)"

@@ -195,6 +195,7 @@ CREATE TABLE IF NOT EXISTS user_address (
     phone TEXT NOT NULL,
     province TEXT,
     city TEXT,
+    district TEXT DEFAULT '',
     detail TEXT NOT NULL,
     is_default BOOLEAN DEFAULT 0,
     create_time DATETIME DEFAULT (datetime('now','localtime')),

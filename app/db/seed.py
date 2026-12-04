@@ -131,9 +131,9 @@ def _seed_demo_activity():
     # 收货地址
     if not db.query_one("SELECT id FROM user_address WHERE user_id=?", (demo_id,)):
         db.execute(
-            "INSERT INTO user_address(user_id, receiver_name, phone, province, city, detail, is_default)"
-            " VALUES(?,?,?,?,?,?,?)",
-            (demo_id, "演示买家", "13800138000", "福建省", "漳州市", "闽南师范大学 学生公寓 1 栋 101", 1))
+            "INSERT INTO user_address(user_id, receiver_name, phone, province, city, district, detail, is_default)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (demo_id, "演示买家", "13800138000", "福建省", "漳州市", "芗城区", "闽南师范大学 学生公寓 1 栋 101", 1))
     # 聊天记录（最后两条为未读）
     if not db.query_one("SELECT id FROM chat_message LIMIT 1"):
         msgs = [
@@ -153,7 +153,7 @@ def _seed_demo_activity():
     if not db.query_one('SELECT id FROM "order" LIMIT 1'):
         address_json = json.dumps({
             "receiver_name": "演示买家", "phone": "13800138000",
-            "province": "福建省", "city": "漳州市", "detail": "闽南师范大学 学生公寓 1 栋 101",
+            "province": "福建省", "city": "漳州市", "district": "芗城区", "detail": "闽南师范大学 学生公寓 1 栋 101",
         }, ensure_ascii=False)
         items = [
             ("Huawei/华为 MatePad", OrderStatus.COMPLETED),
