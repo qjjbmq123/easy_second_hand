@@ -175,3 +175,20 @@ def admin_set_role(user_id, role):
         raise BizException("非法角色", 400)
     db.execute("UPDATE user SET role=?, update_time=datetime('now','localtime') WHERE id=?", (role, user_id))
     return {"ok": True}
+
+
+def admin_list_address(page=1, page_size=50):
+    total = db.query_one("SELECT COUNT(*) AS c FROM user_address WHERE is_deleted=0")["c"]
+    rows = db.query_all(
+        "SELECT a.*, u.username, u.nickname FROM user_address a JOIN user u ON u.id=a.user_id"
+        " WHERE a.is_deleted=0 ORDER BY a.id DESC LIMIT ? OFFSET ?",
+        (page_size, (page - 1) * page_size))
+    return total, rows
+
+
+def admin_update_address(address_id, receiver_name, phone, province, city, district, detail):
+    db.execute(
+        "UPDATE user_address SET receiver_name=?, phone=?, province=?, city=?, district=?, detail=?,"
+        " update_time=datetime('now','localtime') WHERE id=?",
+        (receiver_name, phone, province, city, district, detail, address_id))
+    return {"ok": True}

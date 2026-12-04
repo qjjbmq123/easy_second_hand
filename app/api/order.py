@@ -26,6 +26,11 @@ def list_orders(status: int = None, page: int = 1, page_size: int = 10,
     return ok(order_service.list_orders(current_user["user_id"], status, page, page_size))
 
 
+@router.get("/order/detail/{order_id}")
+def order_detail(order_id: int, current_user=Depends(auth_core.get_current_user)):
+    return ok(order_service.detail(order_id, current_user["user_id"]))
+
+
 @router.put("/order/status/{order_id}")
 def change_status(order_id: int, body: dict, request: Request,
                   current_user=Depends(auth_core.get_current_user)):

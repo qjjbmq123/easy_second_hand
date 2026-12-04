@@ -96,6 +96,22 @@ def change_status(order_id, user_id, new_status, ip=None):
     return {"ok": True}
 
 
+def detail(order_id, user_id):
+    o = db.query_one("SELECT * FROM \"order\" WHERE id=? AND is_deleted=0", (order_id,))
+    if not o:
+        raise NotFoundException("订单不存在")
+    if user_id not in (o["buyer_id"], o["seller_id"]):
+        raise ForbiddenException("无权查看该订单")
+    d = _serialize(o)
+    g = db.query_one("SELECT id, title, price, brand, model, status FROM goods WHERE id=?", (o["goods_id"],))
+    d["goods"] = g or {}
+    buyer = db.query_one("SELECT id, username, nickname, avatar FROM user WHERE id=?", (o["buyer_id"],))
+    seller = db.query_one("SELECT id, username, nickname, avatar FROM user WHERE id=?", (o["seller_id"],))
+    d["buyer"] = buyer or {}
+    d["seller"] = seller or {}
+    return d
+
+
 def refund_apply(order_id, user_id, reason, ip=None):
     o = db.query_one("SELECT * FROM \"order\" WHERE id=? AND is_deleted=0", (order_id,))
     if not o:

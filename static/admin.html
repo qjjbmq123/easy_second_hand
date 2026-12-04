@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>运营控制台 - 悠闲二手流转平台</title>
-<link rel="stylesheet" href="/static/css/style.css?v=34">
-<link rel="stylesheet" href="/static/css/admin.css?v=34">
+<link rel="stylesheet" href="/static/css/style.css?v=35">
+<link rel="stylesheet" href="/static/css/admin.css?v=35">
 </head>
 <body>
 <div class="topbar">
@@ -28,6 +28,8 @@
       <a href="javascript:void(0)" data-page="kb" onclick="switchPage('kb')" id="menu-kb"><span class="ico">🗂</span><span>向量库管理</span></a>
       <a href="javascript:void(0)" data-page="system" onclick="switchPage('system')" id="menu-system"><span class="ico">⚙</span><span>系统模型配置</span></a>
       <a href="javascript:void(0)" data-page="version" onclick="switchPage('version')" id="menu-version"><span class="ico">🔖</span><span>版本管理</span></a>
+      <a href="javascript:void(0)" data-page="address" onclick="switchPage('address')" id="menu-address"><span class="ico">📍</span><span>地址管理</span></a>
+      <a href="javascript:void(0)" data-page="merchant" onclick="switchPage('merchant')" id="menu-merchant"><span class="ico">🏪</span><span>商户审核</span></a>
     </div>
     <button class="toggle-btn" onclick="toggleSidebar()">⟨</button>
   </div>
@@ -153,6 +155,45 @@
         </div>
       </div>
     </div>
+    <div id="page-address" class="page">
+      <div class="panel">
+        <div class="head">地址管理（重编已有地址）</div>
+        <div class="body">
+          <table>
+            <thead><tr><th>ID</th><th>用户</th><th>收货人</th><th>电话</th><th>省/市/区</th><th>详细地址</th><th>操作</th></tr></thead>
+            <tbody id="addr-admin-body"></tbody>
+          </table>
+          <div class="form mt16" id="addr-edit-form" style="display:none;">
+            <h4>编辑地址 <span id="addr-edit-id"></span></h4>
+            <div class="row">
+              <div><label>收货人</label><input type="text" id="ae-name"></div>
+              <div><label>电话</label><input type="text" id="ae-phone"></div>
+            </div>
+            <div class="row3">
+              <div><label>省份</label><select id="ae-prov"><option value="">请选择省份</option></select></div>
+              <div><label>市/县</label><select id="ae-city"><option value="">请选择市/县</option></select></div>
+              <div><label>区/镇</label><select id="ae-district"><option value="">请选择区/镇</option></select></div>
+            </div>
+            <label>详细地址</label><input type="text" id="ae-detail">
+            <div class="mt16">
+              <button class="btn primary" onclick="saveAdminAddress()">保存</button>
+              <button class="btn" onclick="$('#addr-edit-form').hide()">取消</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="page-merchant" class="page">
+      <div class="panel">
+        <div class="head">商户入驻审核</div>
+        <div class="body">
+          <table>
+            <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>店铺名</th><th>状态</th><th>申请时间</th><th>操作</th></tr></thead>
+            <tbody id="merchant-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="right-panel" id="right-panel">
@@ -168,7 +209,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
-<script src="/static/js/api.js?v=34"></script>
-<script src="/static/js/admin.js?v=34"></script>
+<script src="/static/js/api.js?v=35"></script>
+<script src="/static/js/admin.js?v=35"></script>
 </body>
 </html>

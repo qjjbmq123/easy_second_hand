@@ -126,6 +126,8 @@ def _migrate():
         ("user", "birthday", "ALTER TABLE user ADD COLUMN birthday TEXT"),
         ("user", "email", "ALTER TABLE user ADD COLUMN email TEXT"),
         ("user", "phone", "ALTER TABLE user ADD COLUMN phone TEXT"),
+        ("user", "shop_name", "ALTER TABLE user ADD COLUMN shop_name TEXT DEFAULT ''"),
+        ("user", "merchant_status", "ALTER TABLE user ADD COLUMN merchant_status INTEGER DEFAULT 0"),
         ("user_address", "district", "ALTER TABLE user_address ADD COLUMN district TEXT DEFAULT ''"),
     ):
         if not _column_exists(table, col):

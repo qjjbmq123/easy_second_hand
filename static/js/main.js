@@ -511,7 +511,8 @@ function loadShop() {
     var s = res.data.seller || {};
     $('#shop-seller').html(
       '<img src="' + API.esc(s.avatar || '/static/img/avatar.svg') + '">' +
-      '<div class="grow"><div class="name" style="font-size:16px;">' + API.esc(s.nickname || '卖家') + '</div>' +
+      '<div class="grow"><div class="name" style="font-size:16px;">' + API.esc(s.shop_name || s.nickname || '卖家') +
+      (s.merchant_status === 2 ? ' <span class="tag ok">官方认证</span>' : '') + '</div>' +
       '<div class="muted" style="font-size:12px;">' + (s.create_time ? ('注册于 ' + s.create_time.slice(0, 10)) : '') + '</div></div>');
     $('#shop-count').text(res.data.total || 0);
     var list = res.data.goods || [];
@@ -852,6 +853,8 @@ function loadOrders(page) {
       state.orderMap[o.id] = o;
       var isBuyer = o.buyer_id === me, isSeller = o.seller_id === me;
       var btns = '';
+      btns += '<button class="btn sm" onclick="showOrderDetail(' + o.id + ')">详情</button>';
+      btns += '<button class="btn sm danger" onclick="complaintOrder(' + o.id + ')">投诉</button>';
       if (isBuyer && o.status === 0) btns += '<button class="btn sm ok" onclick="openPay(' + o.id + ')">付款</button> <button class="btn sm" onclick="orderAct(' + o.id + ',5)">取消订单</button>';
       if (isBuyer && o.status === 1) btns += '<button class="btn sm" onclick="orderAct(' + o.id + ',5)">取消订单</button>';
       if (isSeller && o.status === 1) btns += '<button class="btn sm primary" onclick="orderAct(' + o.id + ',2)">发货</button> <button class="btn sm danger" onclick="orderAct(' + o.id + ',4)">退款</button>';
@@ -881,6 +884,65 @@ function orderAct(id, status) {
     if (res.code === 0) { toast('操作成功', 'ok'); loadOrders(); loadMyGoods(); } else toast(res.msg, 'err');
   });
 }
+function showOrderDetail(id) {
+  API.get('/order/detail/' + id).then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var o = res.data;
+    var me = (API.user() || {}).user_id;
+    var addr = o.address || {}, g = o.goods || {};
+    var isBuyer = o.buyer_id === me;
+    var html = '<h3>订单详情</h3>' +
+      '<p class="muted" style="font-size:12px;margin:4px 0 10px;">订单号：' + API.esc(o.order_no) + '</p>' +
+      '<div class="order-detail-grid">' +
+      '<span>商品</span><span>' + API.esc(g.title || o.goods_title || '') + '</span>' +
+      '<span>金额</span><span>¥' + o.pay_price + '</span>' +
+      '<span>状态</span><span>' + (O_STATUS[o.status] || o.status) + '</span>' +
+      '<span>买家</span><span>' + API.esc((o.buyer || {}).nickname || '') + '</span>' +
+      '<span>卖家</span><span>' + API.esc((o.seller || {}).shop_name || (o.seller || {}).nickname || '') + '</span>' +
+      '<span>收货地址</span><span>' + API.esc(addr.receiver_name || '') + ' ' + API.esc(addr.phone || '') + ' ' +
+        API.esc(addr.province || '') + API.esc(addr.city || '') + API.esc(addr.district || '') + API.esc(addr.detail || '') + '</span>' +
+      (o.refund_reason ? '<span>退款原因</span><span>' + API.esc(o.refund_reason) + '</span>' : '') +
+      '</div>';
+    var btns = '<button class="btn sm" onclick="$(\'.modal-overlay\').last().remove()">关闭</button>';
+    if (isBuyer && (o.status === 2 || o.status === 3)) btns += '<button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',4)">申请售后(退款)</button>';
+    if (o.status === 4) btns += '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',5)">完成退款</button> <button class="btn sm" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',2)">撤销退款</button>';
+    btns += '<button class="btn sm danger" onclick="complaintOrder(' + o.id + ')">投诉</button>';
+    var $m = $('<div class="modal-overlay"></div>').appendTo('body');
+    $m.append('<div class="card" style="width:520px;">' + html +
+      '<div class="mt16" style="display:flex;gap:10px;flex-wrap:wrap;">' + btns + '</div></div>');
+  });
+}
+function complaintOrder(orderId) {
+  var reason = prompt('请输入投诉原因：', '对方存在违规或纠纷行为');
+  if (reason === null || !reason.trim()) return;
+  var fd = new FormData();
+  fd.append('order_id', orderId);
+  fd.append('description', reason.trim());
+  API.post('/workorder/submit', fd, { form: true }).then(function (res) {
+    if (res.code === 0) { toast('投诉已提交，客服将处理', 'ok'); }
+    else toast(res.msg, 'err');
+  });
+}
+function loadMerchant() {
+  API.get('/merchant/status').then(function (res) {
+    if (res.code !== 0) return;
+    var s = res.data || {};
+    var labels = ['未入驻', '待审核', '已认证'];
+    $('#m-status').text(labels[s.merchant_status] || '未入驻');
+    $('#m-shopname').text(s.shop_name || '-');
+    $('#merchant-form').toggleClass('hidden', s.merchant_status === 2);
+    if (s.merchant_status === 1) { $('#m-shop').val(s.shop_name).prop('disabled', true); }
+    else { $('#m-shop').prop('disabled', false); }
+  });
+}
+function applyMerchant() {
+  var name = $('#m-shop').val().trim();
+  if (!name) { toast('请填写店铺名称', 'err'); return; }
+  API.post('/merchant/apply', { shop_name: name }).then(function (res) {
+    if (res.code === 0) { toast('入驻申请已提交，等待管理员审核', 'ok'); loadMerchant(); }
+    else toast(res.msg, 'err');
+  });
+}
 
 /* ---------- 个人中心 ---------- */
 function showPf(name) {
@@ -890,6 +952,7 @@ function showPf(name) {
   $('#pf-' + name).removeClass('hidden');
   if (name === 'account') renderAccounts();
   if (name === 'ai') loadAiConfig();
+  if (name === 'merchant') loadMerchant();
 }
 function loadProfile() {
   API.get('/user/info').then(function (res) {

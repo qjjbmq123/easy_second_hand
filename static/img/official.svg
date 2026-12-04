@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <rect width="400" height="300" fill="#1f4e79"/>
+  <rect x="16" y="16" width="368" height="268" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+  <text x="200" y="150" font-size="40" fill="#ffffff" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-weight="bold">官方旗舰店</text>
+  <text x="200" y="196" font-size="18" fill="#ffffff" fill-opacity="0.85" text-anchor="middle" font-family="Microsoft YaHei, sans-serif">正品保障 · 全国联保</text>
+</svg>

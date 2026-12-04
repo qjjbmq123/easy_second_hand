@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS user (
     birthday TEXT,
     email TEXT,
     phone TEXT,
+    shop_name TEXT DEFAULT '',
+    merchant_status INTEGER DEFAULT 0,
     role INTEGER NOT NULL DEFAULT 0,
     login_fail_cnt INTEGER DEFAULT 0,
     lock_until DATETIME,

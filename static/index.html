@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>悠闲二手流转平台</title>
-<link rel="stylesheet" href="/static/css/style.css?v=37">
+<link rel="stylesheet" href="/static/css/style.css?v=38">
 </head>
 <body>
 <div class="topbar">
@@ -249,6 +249,7 @@
         <div class="pf-menu">
           <a href="javascript:void(0)" class="pf-item active" data-pf="info" onclick="showPf('info')">我的资料</a>
           <a href="javascript:void(0)" class="pf-item" data-pf="account" onclick="showPf('account')">账号管理</a>
+          <a href="javascript:void(0)" class="pf-item" data-pf="merchant" onclick="showPf('merchant')">商户入驻</a>
           <a href="javascript:void(0)" class="pf-item" data-pf="favorites" onclick="showPf('favorites')">我的收藏</a>
           <a href="javascript:void(0)" class="pf-item" data-pf="addresses" onclick="showPf('addresses')">收货地址</a>
           <a href="javascript:void(0)" class="pf-item" data-pf="goods" onclick="showPf('goods')">我的商品</a>
@@ -296,6 +297,16 @@
           <h4>快速切换账号</h4>
           <p class="muted" style="font-size:12px;margin-bottom:8px;">已保存登录过的账号，点击即可切换</p>
           <div id="pf-accounts"></div>
+        </div>
+        <div class="card pf-panel hidden" id="pf-merchant">
+          <h3>商户入驻</h3>
+          <p class="muted" style="font-size:12px;">申请成为认证商户后可拥有独立店铺名与官方标识；管理员审核通过后生效。</p>
+          <p class="mt8">当前状态：<b id="m-status">-</b>　店铺名：<b id="m-shopname">-</b></p>
+          <div class="form mt16" id="merchant-form">
+            <label>店铺名称</label>
+            <input type="text" id="m-shop" placeholder="如：XX 数码旗舰店">
+            <button class="btn primary mt16" onclick="applyMerchant()">提交入驻申请</button>
+          </div>
         </div>
         <div class="card pf-panel hidden" id="pf-favorites">
           <h3>我的收藏</h3>
@@ -416,7 +427,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
-<script src="/static/js/api.js?v=37"></script>
-<script src="/static/js/main.js?v=37"></script>
+<script src="/static/js/api.js?v=38"></script>
+<script src="/static/js/main.js?v=38"></script>
 </body>
 </html>

@@ -7,8 +7,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.api import (
-    ad, admin_goods, admin_kb, admin_system, admin_user, admin_version,
-    admin_workorder, agent, auth, category, chat, goods, order, user, workorder,
+    ad, admin_address, admin_goods, admin_kb, admin_system, admin_user, admin_version,
+    admin_workorder, agent, auth, category, chat, goods, merchant, order, user, workorder,
 )
 from app.core.exceptions import BizException
 from app.core.response import fail, json_response
@@ -32,8 +32,8 @@ async def add_no_cache(request: Request, call_next):
 for r in (
     ad.router, auth.router, user.router, category.router, goods.router,
     admin_goods.router, admin_kb.router, chat.router, order.router,
-    workorder.router, admin_workorder.router, agent.router,
-    admin_system.router, admin_user.router, admin_version.router,
+    workorder.router, admin_workorder.router, agent.router, merchant.router,
+    admin_system.router, admin_user.router, admin_version.router, admin_address.router,
 ):
     app.include_router(r)
 

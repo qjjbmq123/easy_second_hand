@@ -185,6 +185,69 @@ def _seed_versions():
                    (v, note, cur))
 
 
+def _seed_merchants():
+    """模拟商户入驻：华硕/小米官方旗舰店（已认证）+ 在售商品（素材来自网络查询）。"""
+    merchants = [
+        ("asus_official", "华硕官方旗舰店"),
+        ("xiaomi_official", "小米官方旗舰店"),
+    ]
+    ids = {}
+    for username, shop_name in merchants:
+        u = db.query_one("SELECT id FROM user WHERE username=?", (username,))
+        if u:
+            ids[username] = u["id"]
+        else:
+            uid = db.execute(
+                "INSERT INTO user(username, password_hash, nickname, role, shop_name, merchant_status)"
+                " VALUES(?,?,?,?,?,?)",
+                (username, PasswordUtil.hash_password("p@ssw0rd"), shop_name,
+                 UserRole.COMMON_USER, shop_name, 2))
+            ids[username] = uid
+    for uid in ids.values():
+        if not db.query_one("SELECT id FROM user_quota WHERE user_id=?", (uid,)):
+            db.execute("INSERT INTO user_quota(user_id, gen_content_count, estimate_count) VALUES(?,?,?)",
+                       (uid, config.DEFAULT_GEN_CONTENT_QUOTA, config.DEFAULT_ESTIMATE_QUOTA))
+    if db.query_one("SELECT id FROM goods WHERE user_id=? AND is_deleted=0", (ids["asus_official"],)):
+        return
+    from app.services import kb_service
+    goods = [
+        dict(uid=ids["asus_official"], category_id=3, title="华硕 ROG 幻16 Air 锐龙AI版 2024", price=14499.0,
+             brand="华硕", model="ROG 幻16 Air",
+             desc="华硕 ROG 幻16 Air 锐龙AI版：AMD 锐龙 AI 9 HX 370 处理器，32GB LPDDR5X + 1TB SSD，RTX 4060 独显，16英寸 2.5K 240Hz OLED 屏，1.85kg 轻薄机身，三风扇冰川散热。官方旗舰店正品，全国联保。",
+             params=[{"name": "处理器", "value": "锐龙AI 9 HX 370"}, {"name": "内存", "value": "32G"},
+                     {"name": "硬盘", "value": "1TB SSD"}, {"name": "显卡", "value": "RTX 4060"},
+                     {"name": "屏幕", "value": "16寸 2.5K 240Hz"}]),
+        dict(uid=ids["asus_official"], category_id=13, title="华硕 TUF Gaming RTX 4070 OC 12G 显卡", price=4999.0,
+             brand="华硕", model="TUF RTX 4070 OC",
+             desc="华硕 TUF Gaming GeForce RTX 4070 OC 12GB GDDR6X 显卡，三风扇散热、双 BIOS、金属强化背板。官方正品，全国联保。",
+             params=[{"name": "显存", "value": "12G GDDR6X"}, {"name": "接口", "value": "PCIe 4.0"}]),
+        dict(uid=ids["xiaomi_official"], category_id=2, title="小米 14 Ultra 5G手机 骁龙8 Gen3", price=6499.0,
+             brand="小米", model="14 Ultra",
+             desc="小米 14 Ultra：第三代骁龙8 平台，6.73英寸 2K 全等深微曲屏，徕卡光学全明星四摄（1英寸可变光圈主摄），5300mAh 电池 + 90W 快充，IP68 防水，支持双向卫星通信。官方旗舰店正品。",
+             params=[{"name": "处理器", "value": "骁龙8 Gen3"}, {"name": "内存", "value": "16G"},
+                     {"name": "硬盘", "value": "512G"}, {"name": "屏幕", "value": "6.73寸 2K"},
+                     {"name": "电池", "value": "5300mAh"}]),
+        dict(uid=ids["xiaomi_official"], category_id=4, title="小米平板 6S Pro 12.4英寸 8+256G", price=2999.0,
+             brand="小米", model="平板 6S Pro",
+             desc="小米平板 6S Pro：12.4英寸 3K 144Hz 大屏，第二代骁龙8，10000mAh 电池 + 120W 快充，支持键盘和手写笔。官方正品，全国联保。",
+             params=[{"name": "处理器", "value": "骁龙8 Gen2"}, {"name": "内存", "value": "8G"},
+                     {"name": "硬盘", "value": "256G"}, {"name": "屏幕", "value": "12.4寸 3K"}]),
+    ]
+    for g in goods:
+        gid = db.execute(
+            "INSERT INTO goods(user_id, category_id, title, price, condition_desc, trade_type, description,"
+            " status, ai_risk_tag, brand, model, free_shipping, condition_level, params_json)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (g["uid"], g["category_id"], g["title"], g["price"], "全新", 0, g["desc"],
+             GoodsStatus.ON_SHELF, "", g["brand"], g["model"], 1, 0,
+             json.dumps(g["params"], ensure_ascii=False)))
+        aid = db.execute(
+            "INSERT INTO goods_attachment(goods_id, attach_type, file_path, parse_status) VALUES(?,?,?,?)",
+            (gid, AttachType.IMAGE, "/static/img/official.svg", AttachParseStatus.SUCCESS))
+        kb_service.add_slices(SourceType.GOODS_ATTACH, aid, None,
+                              (g["title"] or "") + " " + (g["desc"] or ""))
+
+
 def seed_if_empty():
     """幂等初始化：首次启动写入种子数据。"""
     _seed_categories()
@@ -192,5 +255,6 @@ def seed_if_empty():
     _seed_config()
     _seed_goods()
     _seed_rules_and_index()
+    _seed_merchants()
     _seed_demo_activity()
     _seed_versions()

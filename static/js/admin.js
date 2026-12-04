@@ -8,9 +8,10 @@ $(function () {
   if (!u || u.role < 1) { location.href = '/login'; return; }
   $('#user-area').html('<span>' + API.esc(u.nickname || u.username) + '（' + ROLE[u.role] + '）</span>' +
     '<a href="javascript:void(0)" onclick="API.logout();location.href=\'/login\'" class="muted">退出</a>');
-  if (u.role < 2) { $('#menu-kb, #menu-system, #menu-version').hide(); }
+  if (u.role < 2) { $('#menu-kb, #menu-system, #menu-version, #menu-address, #menu-merchant').hide(); }
   loadDash();
   loadRight();
+  loadAdminRegions();
 });
 
 function switchPage(name) {
@@ -25,6 +26,8 @@ function switchPage(name) {
   if (name === 'kb') loadKb();
   if (name === 'system') loadSys();
   if (name === 'version') loadVersions();
+  if (name === 'address') loadAdminAddresses();
+  if (name === 'merchant') loadMerchants();
 }
 function toggleSidebar() { $('#sidebar').toggleClass('collapsed'); }
 function toggleRight() { $('#right-panel').toggleClass('collapsed'); }
@@ -253,6 +256,104 @@ function updateVersion() {
   if (!confirm('确认更新到最新版本？')) return;
   API.post('/admin/version/update').then(function (res) {
     if (res.code === 0) { toast('已更新：' + res.data.current, 'ok'); loadVersions(); }
+    else toast(res.msg, 'err');
+  });
+}
+var AREGIONS = [];
+function loadAdminRegions() {
+  $.getJSON('/static/data/regions.json').then(function (data) {
+    AREGIONS = data || [];
+    renderAeProvince();
+  });
+}
+function renderAeProvince(selected) {
+  var html = '<option value="">请选择省份</option>';
+  AREGIONS.forEach(function (p) { html += '<option value="' + API.esc(p.name) + '">' + API.esc(p.name) + '</option>'; });
+  $('#ae-prov').html(html);
+  if (selected) $('#ae-prov').val(selected);
+  renderAeCity();
+}
+function renderAeCity(selected) {
+  var prov = $('#ae-prov').val();
+  var p = AREGIONS.find(function (x) { return x.name === prov; });
+  var cities = (p && p.children) || [];
+  var html = '<option value="">请选择市/县</option>';
+  cities.forEach(function (c) { html += '<option value="' + API.esc(c.name) + '">' + API.esc(c.name) + '</option>'; });
+  $('#ae-city').html(html);
+  if (selected) $('#ae-city').val(selected);
+  renderAeDistrict();
+}
+function renderAeDistrict(selected) {
+  var prov = $('#ae-prov').val(), city = $('#ae-city').val();
+  var p = AREGIONS.find(function (x) { return x.name === prov; });
+  var c = p && (p.children || []).find(function (x) { return x.name === city; });
+  var dists = (c && c.children) || [];
+  var html = '<option value="">请选择区/镇</option>';
+  dists.forEach(function (d) { html += '<option value="' + API.esc(d.name) + '">' + API.esc(d.name) + '</option>'; });
+  $('#ae-district').html(html);
+  if (selected) $('#ae-district').val(selected);
+}
+function loadAdminAddresses() {
+  API.get('/admin/address/list').then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var html = '';
+    (res.data.list || []).forEach(function (a) {
+      html += '<tr><td>' + a.id + '</td><td>' + API.esc(a.username || '') + '(' + API.esc(a.nickname || '') + ')</td>' +
+        '<td>' + API.esc(a.receiver_name) + '</td><td>' + API.esc(a.phone) + '</td>' +
+        '<td>' + API.esc(a.province || '') + '/' + API.esc(a.city || '') + '/' + API.esc(a.district || '') + '</td>' +
+        '<td>' + API.esc(a.detail || '') + '</td>' +
+        '<td><button class="btn sm" onclick="editAdminAddress(' + a.id + ')">编辑</button></td></tr>';
+    });
+    $('#addr-admin-body').html(html || '<tr><td colspan="7" class="muted">暂无地址</td></tr>');
+  });
+}
+function editAdminAddress(id) {
+  API.get('/admin/address/list', { page_size: 200 }).then(function (res) {
+    var a = (res.data.list || []).find(function (x) { return x.id === id; });
+    if (!a) return;
+    window._aeId = id;
+    $('#addr-edit-id').text('#' + id);
+    $('#ae-name').val(a.receiver_name);
+    $('#ae-phone').val(a.phone);
+    $('#ae-detail').val(a.detail);
+    renderAeProvince(a.province);
+    renderAeCity(a.city);
+    renderAeDistrict(a.district);
+    $('#addr-edit-form').show();
+  });
+}
+function saveAdminAddress() {
+  var id = window._aeId;
+  if (!id) return;
+  var prov = $('#ae-prov').val(), city = $('#ae-city').val(), dist = $('#ae-district').val();
+  if (!prov || !city || !dist) { toast('请选择省/市/区', 'err'); return; }
+  API.put('/admin/address/' + id, {
+    receiver_name: $('#ae-name').val(), phone: $('#ae-phone').val(),
+    province: prov, city: city, district: dist, detail: $('#ae-detail').val()
+  }).then(function (res) {
+    if (res.code === 0) { toast('已保存', 'ok'); $('#addr-edit-form').hide(); loadAdminAddresses(); }
+    else toast(res.msg, 'err');
+  });
+}
+function loadMerchants() {
+  API.get('/admin/merchant/list').then(function (res) {
+    if (res.code !== 0) { toast(res.msg, 'err'); return; }
+    var labels = { 0: '未入驻', 1: '待审核', 2: '已认证' };
+    var html = '';
+    (res.data || []).forEach(function (m) {
+      var act = '';
+      if (m.merchant_status === 1) act = '<button class="btn sm ok" onclick="auditMerchant(' + m.id + ',true)">通过</button> <button class="btn sm danger" onclick="auditMerchant(' + m.id + ',false)">拒绝</button>';
+      if (m.merchant_status === 2) act = '<button class="btn sm" onclick="auditMerchant(' + m.id + ',false)">取消认证</button>';
+      html += '<tr><td>' + m.id + '</td><td>' + API.esc(m.username) + '</td><td>' + API.esc(m.nickname) + '</td>' +
+        '<td>' + API.esc(m.shop_name || '') + '</td><td>' + (labels[m.merchant_status] || m.merchant_status) + '</td>' +
+        '<td>' + m.create_time + '</td><td>' + act + '</td></tr>';
+    });
+    $('#merchant-body').html(html || '<tr><td colspan="7" class="muted">暂无商户</td></tr>');
+  });
+}
+function auditMerchant(id, approve) {
+  API.post('/admin/merchant/audit', { user_id: id, approve: approve }).then(function (res) {
+    if (res.code === 0) { toast('已处理', 'ok'); loadMerchants(); }
     else toast(res.msg, 'err');
   });
 }

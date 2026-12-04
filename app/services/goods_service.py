@@ -295,7 +295,8 @@ def detail(goods_id, viewer_user_id=None, viewer_role=0, count_view=True):
             "SELECT id FROM user_favorite WHERE user_id=? AND goods_id=?", (viewer_user_id, goods_id)))
     else:
         data["is_favorited"] = False
-    seller = db.query_one("SELECT id, nickname, avatar, create_time FROM user WHERE id=?", (g["user_id"],))
+    seller = db.query_one("SELECT id, nickname, avatar, create_time, shop_name, merchant_status FROM user WHERE id=?",
+                          (g["user_id"],))
     data["seller"] = seller
     cat = db.query_one("SELECT id, name, parent_id FROM category WHERE id=?", (g["category_id"],))
     path = ""
@@ -419,7 +420,7 @@ def related_goods(goods_id, limit=6):
 def shop_info(user_id):
     """卖家店铺信息：卖家资料 + 在售商品。"""
     seller = db.query_one(
-        "SELECT id, nickname, avatar, create_time FROM user WHERE id=? AND is_deleted=0",
+        "SELECT id, nickname, avatar, create_time, shop_name, merchant_status FROM user WHERE id=? AND is_deleted=0",
         (user_id,))
     if not seller:
         raise NotFoundException("卖家不存在")

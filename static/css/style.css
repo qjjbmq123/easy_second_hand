@@ -158,6 +158,8 @@ th{background:#f8fafc;color:var(--muted);font-weight:600;}
 
 /* 举报弹窗 */
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:999;}
+.order-detail-grid{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;font-size:13px;}
+.order-detail-grid span:nth-child(odd){color:var(--muted);}
 
 /* 首页轮播幻灯片 */
 .carousel-wrap{position:relative;border-radius:var(--radius);overflow:hidden;margin-bottom:16px;background:#fff;border:1px solid var(--border);}
