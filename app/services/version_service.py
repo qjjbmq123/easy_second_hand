@@ -6,7 +6,7 @@ from app.core.exceptions import BizException
 from app.db import database as db
 
 # 版本演进顺序（用于比较版本高低）
-VERSION_ORDER = ["v1.0.0", "v1.1.0", "v1.2.0", "v2.0.0"]
+VERSION_ORDER = ["v1.0.0", "v1.1.0", "v1.2.0", "v2.0.0", "v2.1.0"]
 
 # 功能清单：feature_key -> (首次引入的版本, 说明)
 FEATURES = {
@@ -23,10 +23,10 @@ FEATURES = {
     "ad": ("v2.0.0", "侧边广告位"),
     "notify": ("v2.0.0", "消息红点与音效提醒"),
     "version": ("v2.0.0", "版本管理与页脚版本栏"),
-    "merchant": ("v2.0.0", "商户入驻"),
-    "address3": ("v2.0.0", "收货地址三级联动"),
-    "order_detail": ("v2.0.0", "订单详情/售后/投诉"),
-    "account_ai": ("v2.0.0", "账号级 AI 接入配置"),
+    "merchant": ("v2.1.0", "商户入驻"),
+    "address3": ("v2.1.0", "收货地址三级联动"),
+    "order_detail": ("v2.1.0", "订单详情/售后/投诉"),
+    "account_ai": ("v2.1.0", "账号级 AI 接入配置"),
 }
 
 
