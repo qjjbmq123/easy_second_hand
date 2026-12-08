@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>悠闲二手流转平台</title>
-<link rel="stylesheet" href="/static/css/style.css?v=38">
+<link rel="stylesheet" href="/static/css/style.css?v=39">
 </head>
 <body>
 <div class="topbar">
@@ -113,7 +113,7 @@
         <p class="muted" id="detail-cat" style="font-size:12px;"></p>
         <div class="seller-card" id="detail-seller-card"></div>
         <div class="mt16" style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn primary" onclick="aiEstimate()">AI 行情估价</button>
+          <button class="btn primary" id="btn-estimate" onclick="aiEstimate()">AI 行情估价</button>
           <button class="btn ok" onclick="buyNow()">立即购买</button>
           <button class="btn" onclick="contactSeller()">联系卖家</button>
           <button class="btn" id="fav-btn" onclick="toggleFav()">收藏</button>
@@ -190,7 +190,7 @@
         <div class="mt16" style="display:flex;gap:10px;">
           <button class="btn" onclick="newDraft()">新增草稿</button>
           <button class="btn" onclick="saveDraft()">保存草稿</button>
-          <button class="btn primary" onclick="aiGenContent()">AI 生成文案</button>
+          <button class="btn primary" id="btn-gen" onclick="aiGenContent()">AI 生成文案</button>
           <button class="btn ok" onclick="submitGoods()">提交发布</button>
         </div>
         <div id="pub-ai" class="ai-out hidden mt16"></div>
@@ -221,8 +221,8 @@
         <div class="chat-msgs" id="chat-msgs"></div>
         <div class="chat-input">
           <input id="chat-input" placeholder="输入消息…" onkeydown="if(event.key==='Enter')sendMsg()">
-          <button class="btn sm" onclick="aiAsk()">AI 提问</button>
-          <button class="btn sm" onclick="aiReply()">AI 应答</button>
+          <button class="btn sm" id="btn-aiask" onclick="aiAsk()">AI 提问</button>
+          <button class="btn sm" id="btn-aireply" onclick="aiReply()">AI 应答</button>
           <button class="btn primary" onclick="sendMsg()">发送</button>
         </div>
       </div>
@@ -427,7 +427,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
-<script src="/static/js/api.js?v=38"></script>
-<script src="/static/js/main.js?v=38"></script>
+<script src="/static/js/api.js?v=39"></script>
+<script src="/static/js/main.js?v=39"></script>
 </body>
 </html>

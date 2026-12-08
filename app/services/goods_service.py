@@ -247,6 +247,13 @@ def list_goods(category_id=None, keyword=None, min_price=None, max_price=None,
             return paged(0, page, page_size, [])
         where.append("id IN (%s)" % ",".join("?" * len(ids)))
         params += ids
+    # 版本功能开关：商户功能关闭时，不展示认证商户的商品
+    try:
+        from app.services import version_service
+        if not version_service.is_feature_active("merchant"):
+            where.append("user_id NOT IN (SELECT id FROM user WHERE merchant_status=2)")
+    except Exception:
+        pass
     where_sql = " AND ".join(where)
     order_sql = {
         "newest": "id DESC",

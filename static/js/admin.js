@@ -243,7 +243,12 @@ function loadVersions() {
         '<td>' + (isCur ? '' : '<button class="btn sm" onclick="rollbackVersion(\'' + API.esc(v.version) + '\')">回退</button>') + '</td></tr>';
     });
     $('#ver-body').html(html || '<tr><td colspan="5" class="muted">暂无版本</td></tr>');
+    applyAdminFeatures(res.data.features || {});
   });
+}
+function applyAdminFeatures(f) {
+  $('#menu-merchant').toggle(!!f.merchant);
+  $('#menu-address').toggle(!!f.address3);
 }
 function rollbackVersion(version) {
   if (!confirm('确认回退到版本「' + version + '」？')) return;

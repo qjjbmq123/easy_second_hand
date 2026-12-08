@@ -173,16 +173,19 @@ def _seed_demo_activity():
 
 
 def _seed_versions():
-    if db.query_one("SELECT id FROM app_version LIMIT 1"):
-        return
-    for v, note, cur in [
+    versions = [
         ("v1.0.0", "初始版本：商品/订单/聊天基础功能", 0),
         ("v1.1.0", "新增 AI 文案生成与行情估价", 0),
         ("v1.2.0", "新增收藏、个性化推荐、卖家店铺、商品举报", 0),
-        ("v2.0.0", "新增参数表、模拟支付、侧边广告位、消息红点提醒", 1),
-    ]:
-        db.execute("INSERT INTO app_version(version, note, is_current) VALUES(?,?,?)",
-                   (v, note, cur))
+        ("v2.0.0", "新增参数表、模拟支付、侧边广告位、消息红点提醒", 0),
+        ("v2.1.0", "商户入驻、订单详情售后投诉、地址三级联动、账号级AI接入、版本回退增强", 1),
+    ]
+    for v, note, cur in versions:
+        if not db.query_one("SELECT id FROM app_version WHERE version=?", (v,)):
+            db.execute("INSERT INTO app_version(version, note, is_current) VALUES(?,?,?)", (v, note, cur))
+    # 确保始终存在一个当前版本（老库升级时补设）
+    if not db.query_one("SELECT id FROM app_version WHERE is_current=1"):
+        db.execute("UPDATE app_version SET is_current=1 WHERE version='v2.1.0'")
 
 
 def _seed_merchants():

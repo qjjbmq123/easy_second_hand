@@ -51,8 +51,21 @@ function renderAdList(ads) {
 }
 function loadVersion() {
   API.get('/version/current').then(function (res) {
-    if (res.code === 0) $('#footer-version').text(res.data.current || '-');
+    if (res.code === 0) { $('#footer-version').text(res.data.current || '-'); applyFeatures(res.data.features || {}); }
   });
+}
+function applyFeatures(f) {
+  window.FEAT = f || {};
+  $('.pf-item[data-pf=merchant]').toggle(!!window.FEAT.merchant);
+  $('.pf-item[data-pf=favorites]').toggle(!!window.FEAT.favorite);
+  $('#fav-btn').toggle(!!window.FEAT.favorite);
+  $('#btn-estimate, #btn-gen, #btn-aiask, #btn-aireply').toggle(!!window.FEAT.ai);
+  $('.pf-item[data-pf=ai]').toggle(!!window.FEAT.account_ai);
+  $('#rec-cats-wrap, #rec-wrap').toggle(!!window.FEAT.recommend);
+  if (!window.FEAT.params) $('#params-card').hide();
+  $('#ad-side, #ad-side-right').toggle(!!window.FEAT.ad);
+  if (!window.FEAT.notify) $('#msg-dot').hide();
+  $('.app-footer').toggle(!!window.FEAT.version);
 }
 function updateToLatest() {
   var u = API.user();
@@ -416,7 +429,7 @@ function showDetail(id) {
     $('#detail-brand').text(brandTxt.join('　'));
     $('#detail-cat').text(g.category_path ? ('分类：' + g.category_path) : '');
     $('#detail-desc').text(g.description || '');
-    var params = g.params || [];
+    var params = (window.FEAT && window.FEAT.params === false) ? [] : (g.params || []);
     if (params.length) {
       $('#detail-params').html(params.map(function (p) {
         return '<tr><td>' + API.esc(p.name) + '</td><td>' + API.esc(p.value) + '</td></tr>';
