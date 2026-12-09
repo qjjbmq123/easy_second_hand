@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """用户账号、地址服务。"""
+import re
 from datetime import datetime, timedelta
 
 from app import config
@@ -10,6 +11,15 @@ from app.models.constants import UserRole
 
 LOGIN_MAX_FAIL = 5
 LOCK_MINUTES = 10
+PHONE_RE = re.compile(r"1[3-9]\d{9}")
+
+
+def _valid_phone(phone):
+    return bool(phone) and bool(PHONE_RE.fullmatch(phone))
+
+
+def _phone_register_count(phone):
+    return db.query_one("SELECT COUNT(*) AS c FROM user WHERE phone=? AND is_deleted=0", (phone,))["c"]
 
 
 def _public(user):
@@ -21,19 +31,24 @@ def _public(user):
             "email": user.get("email") or "", "phone": user.get("phone") or ""}
 
 
-def register(username, password, nickname):
+def register(username, password, nickname, phone=""):
     username = (username or "").strip()
     nickname = (nickname or "").strip() or username
+    phone = (phone or "").strip()
     if not username or not password:
         raise BizException("用户名和密码不能为空", 400)
     if len(password) < 6:
         raise BizException("密码至少 6 位", 400)
+    if not _valid_phone(phone):
+        raise BizException("手机号格式不正确，应为 11 位中国大陆手机号", 400)
+    if _phone_register_count(phone) >= config.MAX_ACCOUNTS_PER_PHONE:
+        raise BizException("该手机号注册数量已达上限（%d 个）" % config.MAX_ACCOUNTS_PER_PHONE, 400)
     exists = db.query_one("SELECT id FROM user WHERE username=? AND is_deleted=0", (username,))
     if exists:
         raise BizException("用户名已存在", 400)
     uid = db.execute(
-        "INSERT INTO user(username, password_hash, nickname, role) VALUES(?,?,?,?)",
-        (username, PasswordUtil.hash_password(password), nickname, UserRole.COMMON_USER),
+        "INSERT INTO user(username, password_hash, nickname, role, phone) VALUES(?,?,?,?,?)",
+        (username, PasswordUtil.hash_password(password), nickname, UserRole.COMMON_USER, phone),
     )
     db.execute("INSERT INTO user_quota(user_id, gen_content_count, estimate_count) VALUES(?,?,?)",
                (uid, config.DEFAULT_GEN_CONTENT_QUOTA, config.DEFAULT_ESTIMATE_QUOTA))

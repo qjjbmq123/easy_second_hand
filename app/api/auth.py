@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/v1", tags=["auth"])
 @router.post("/auth/register")
 def register(body: dict):
     return ok(user_service.register(body.get("username"), body.get("password"),
-                                    body.get("nickname")), "注册成功")
+                                    body.get("nickname"), body.get("phone")), "注册成功")
 
 
 @router.post("/auth/login")
