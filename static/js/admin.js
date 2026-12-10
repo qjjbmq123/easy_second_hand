@@ -160,18 +160,20 @@ function runAgent() {
 
 /* 用户管理 */
 function loadUsers(page) {
-  API.get('/admin/user/list', { page: page || 1, page_size: 20 }).then(function (res) {
+  var kw = $('#user-search').val().trim();
+  API.get('/admin/user/list', { page: page || 1, page_size: 20, keyword: kw }).then(function (res) {
     if (res.code !== 0) { toast(res.msg, 'err'); return; }
     var html = '';
     (res.data.list || []).forEach(function (u) {
       html += '<tr><td>' + u.id + '</td><td>' + API.esc(u.username) + '</td><td>' + API.esc(u.nickname) + '</td>' +
+        '<td>' + API.esc(u.phone || '-') + '</td>' +
         '<td>' + (ROLE[u.role] || u.role) + '</td><td>' + u.create_time + '</td>' +
         '<td><select onchange="changeRole(' + u.id + ',this.value)">' +
         '<option value="0"' + (u.role === 0 ? ' selected' : '') + '>普通用户</option>' +
         '<option value="1"' + (u.role === 1 ? ' selected' : '') + '>客服</option>' +
         '<option value="2"' + (u.role === 2 ? ' selected' : '') + '>管理员</option></select></td></tr>';
     });
-    $('#users-body').html(html || '<tr><td colspan="6" class="muted">暂无用户</td></tr>');
+    $('#users-body').html(html || '<tr><td colspan="7" class="muted">暂无用户</td></tr>');
   });
 }
 function changeRole(id, role) {
@@ -254,13 +256,6 @@ function rollbackVersion(version) {
   if (!confirm('确认回退到版本「' + version + '」？')) return;
   API.post('/admin/version/rollback', { version: version }).then(function (res) {
     if (res.code === 0) { toast('已回退到 ' + version, 'ok'); loadVersions(); }
-    else toast(res.msg, 'err');
-  });
-}
-function updateVersion() {
-  if (!confirm('确认更新到最新版本？')) return;
-  API.post('/admin/version/update').then(function (res) {
-    if (res.code === 0) { toast('已更新：' + res.data.current, 'ok'); loadVersions(); }
     else toast(res.msg, 'err');
   });
 }

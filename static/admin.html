@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>运营控制台 - 悠闲二手流转平台</title>
-<link rel="stylesheet" href="/static/css/style.css?v=36">
-<link rel="stylesheet" href="/static/css/admin.css?v=36">
+<link rel="stylesheet" href="/static/css/style.css?v=37">
+<link rel="stylesheet" href="/static/css/admin.css?v=37">
 </head>
 <body>
 <div class="topbar">
@@ -44,7 +44,6 @@
       </div></div>
       <div class="panel"><div class="head">版本</div><div class="body">
         <p>当前版本：<b id="dash-version">-</b></p>
-        <button class="btn sm primary mt8" onclick="updateVersion()">更新到最新版本</button>
       </div></div>
     </div>
 
@@ -99,8 +98,14 @@
     <div id="page-users" class="page">
       <div class="panel">
         <div class="head">用户管理</div>
-        <div class="body"><table><thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>注册时间</th><th>设置角色</th></tr></thead>
-        <tbody id="users-body"></tbody></table></div>
+        <div class="body">
+          <div class="flex" style="gap:8px;margin-bottom:10px;">
+            <input id="user-search" type="text" placeholder="搜索用户名 / 昵称" style="width:240px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;" onkeydown="if(event.key==='Enter')loadUsers(1)">
+            <button class="btn sm primary" onclick="loadUsers(1)">搜索</button>
+          </div>
+          <table><thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>手机号</th><th>角色</th><th>注册时间</th><th>设置角色</th></tr></thead>
+          <tbody id="users-body"></tbody></table>
+        </div>
       </div>
     </div>
 
@@ -143,9 +148,7 @@
     </div>
     <div id="page-version" class="page">
       <div class="panel">
-        <div class="head">版本管理
-          <button class="btn sm primary" onclick="updateVersion()">更新到最新版本</button>
-        </div>
+        <div class="head">版本管理</div>
         <div class="body">
           <p class="muted" style="font-size:13px;margin-bottom:10px;">当前版本：<b id="ver-current"></b></p>
           <table>
@@ -209,7 +212,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
-<script src="/static/js/api.js?v=36"></script>
-<script src="/static/js/admin.js?v=36"></script>
+<script src="/static/js/api.js?v=37"></script>
+<script src="/static/js/admin.js?v=37"></script>
 </body>
 </html>

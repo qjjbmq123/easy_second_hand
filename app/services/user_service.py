@@ -178,7 +178,7 @@ def admin_list_users(page=1, page_size=20, keyword=""):
         params += ["%" + keyword + "%", "%" + keyword + "%"]
     total = db.query_one("SELECT COUNT(*) AS c FROM user " + where, tuple(params))["c"]
     rows = db.query_all(
-        "SELECT id, username, nickname, role, create_time FROM user " + where +
+        "SELECT id, username, nickname, phone, role, create_time FROM user " + where +
         " ORDER BY id DESC LIMIT ? OFFSET ?",
         tuple(params + [page_size, (page - 1) * page_size]),
     )
