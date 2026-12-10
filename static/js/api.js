@@ -57,18 +57,20 @@ var API = (function () {
       if (data != null && method.toUpperCase() !== 'GET') cfg.data = JSON.stringify(data);
     }
     var d = $.ajax(cfg);
-    d.fail(function (xhr) {
-      if (xhr.status === 401 || xhr.status === 403) {
-        logout();
-        if (location.pathname !== '/login') location.href = '/login';
-      }
-    });
     return d.then(function (res) {
       if (res && res.code === 401) {
         logout();
         if (location.pathname !== '/login') location.href = '/login';
       }
       return res;
+    }, function (xhr) {
+      // 非 2xx：把后端返回的 {code, msg} 透传给调用方，统一走 toast 提示
+      var body = (xhr && xhr.responseJSON) || { code: (xhr && xhr.status) || 500, msg: '请求失败，请稍后重试' };
+      if (xhr.status === 401 || xhr.status === 403) {
+        logout();
+        if (location.pathname !== '/login') location.href = '/login';
+      }
+      return body;
     });
   }
   function get(url, data) { return request('GET', url, data); }
