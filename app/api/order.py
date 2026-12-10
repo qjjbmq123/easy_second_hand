@@ -42,4 +42,6 @@ def change_status(order_id: int, body: dict, request: Request,
 def refund_apply(body: dict, request: Request, current_user=Depends(auth_core.get_current_user)):
     return ok(order_service.refund_apply(int(body.get("order_id") or 0),
                                          current_user["user_id"],
-                                         body.get("refund_reason"), _ip(request)))
+                                         body.get("refund_reason"),
+                                         body.get("after_sale_type") or "refund",
+                                         _ip(request)))

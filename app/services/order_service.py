@@ -112,14 +112,16 @@ def detail(order_id, user_id):
     return d
 
 
-def refund_apply(order_id, user_id, reason, ip=None):
+def refund_apply(order_id, user_id, reason, after_sale_type="refund", ip=None):
     o = db.query_one("SELECT * FROM \"order\" WHERE id=? AND is_deleted=0", (order_id,))
     if not o:
         raise NotFoundException("订单不存在")
     if user_id not in (o["buyer_id"], o["seller_id"]):
         raise ForbiddenException("无权操作该订单")
-    db.execute("UPDATE \"order\" SET status=?, refund_reason=?,"
+    atype = after_sale_type if after_sale_type in ("refund", "warranty") else "refund"
+    db.execute("UPDATE \"order\" SET status=?, refund_reason=?, after_sale_type=?,"
                " update_time=datetime('now','localtime') WHERE id=?",
-               (OrderStatus.REFUND_APPLY, reason or "", order_id))
-    audit_service.write(user_id, "申请退款", ip, "订单 %s 退款原因: %s" % (order_id, reason or ""))
+               (OrderStatus.REFUND_APPLY, reason or "", atype, order_id))
+    audit_service.write(user_id, "申请售后", ip,
+                        "订单 %s 售后类型 %s 原因: %s" % (order_id, atype, reason or ""))
     return {"ok": True}

@@ -122,6 +122,7 @@ def _migrate():
         ("workorder", "goods_id", "ALTER TABLE workorder ADD COLUMN goods_id INTEGER"),
         ("chat_message", "is_read", "ALTER TABLE chat_message ADD COLUMN is_read INTEGER DEFAULT 0"),
         ("order", "refund_reason", 'ALTER TABLE "order" ADD COLUMN refund_reason TEXT'),
+        ("order", "after_sale_type", 'ALTER TABLE "order" ADD COLUMN after_sale_type TEXT DEFAULT \'\''),
         ("user", "gender", "ALTER TABLE user ADD COLUMN gender INTEGER DEFAULT 0"),
         ("user", "birthday", "ALTER TABLE user ADD COLUMN birthday TEXT"),
         ("user", "email", "ALTER TABLE user ADD COLUMN email TEXT"),

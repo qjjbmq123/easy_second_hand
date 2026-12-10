@@ -69,7 +69,18 @@ function applyFeatures(f) {
 }
 function updateToLatest() {
   var u = API.user();
-  if (!u || u.role !== 2) { toast('当前已是最新版本', 'info'); loadVersion(); return; }
+  if (!u || u.role !== 2) {
+    // 非管理员：同步到管理员设置的当前版本
+    API.get('/version/current').then(function (res) {
+      if (res.code === 0) {
+        var cur = res.data.current || '-';
+        applyFeatures(res.data.features || {});
+        toast('已同步到管理员设置版本 ' + cur, 'ok');
+        setTimeout(function () { location.reload(); }, 800);
+      }
+    });
+    return;
+  }
   if (!confirm('确认更新到最新版本？')) return;
   API.post('/admin/version/update').then(function (res) {
     if (res.code === 0) { toast('已更新：' + res.data.current, 'ok'); loadVersion(); }
@@ -873,7 +884,7 @@ function loadOrders(page) {
       if (isSeller && o.status === 1) btns += '<button class="btn sm primary" onclick="orderAct(' + o.id + ',2)">发货</button> <button class="btn sm danger" onclick="orderAct(' + o.id + ',4)">退款</button>';
       if (isBuyer && o.status === 2) btns += '<button class="btn sm ok" onclick="orderAct(' + o.id + ',3)">确认收货</button> <button class="btn sm danger" onclick="orderAct(' + o.id + ',4)">申请退款</button>';
       if (isSeller && o.status === 2) btns += '<button class="btn sm danger" onclick="orderAct(' + o.id + ',4)">退款</button>';
-      if (o.status === 4) btns += '<span class="tag warn">退款中</span> <button class="btn sm ok" onclick="orderAct(' + o.id + ',5)">完成退款</button> <button class="btn sm" onclick="orderAct(' + o.id + ',2)">撤销退款</button>';
+      if (o.status === 4) btns += '<span class="tag warn">' + (o.after_sale_type === 'warranty' ? '保修中' : '退款中') + '</span> <button class="btn sm ok" onclick="orderAct(' + o.id + ',5)">完成售后</button> <button class="btn sm" onclick="orderAct(' + o.id + ',2)">撤销售后</button>';
       html += '<tr><td>' + API.esc(o.order_no) + '</td><td>#' + o.goods_id + '</td><td>¥' + o.pay_price + '</td>' +
         '<td>' + (O_STATUS[o.status] || o.status) + (o.status === 4 && o.refund_reason ? '<div class="muted" style="font-size:11px;">' + API.esc(o.refund_reason) + '</div>' : '') + '</td>' +
         '<td>' + (isBuyer ? '买家' : '卖家') + '</td><td>' + btns + '</td></tr>';
@@ -882,19 +893,30 @@ function loadOrders(page) {
   });
 }
 function orderAct(id, status) {
-  if (status === 4) {
-    var reason = prompt('请输入退款原因：', '物品和描述不符');
-    if (reason === null) return;
-    API.post('/order/refund/apply', { order_id: id, refund_reason: reason }).then(function (res) {
-      if (res.code === 0) { toast('退款申请已提交', 'ok'); loadOrders(); } else toast(res.msg, 'err');
-    });
-    return;
-  }
+  if (status === 4) { openAfterSale(id); return; }
   if (status === 5) {
     if (!confirm('确认关闭该订单吗？关闭后商品将重新上架。')) return;
   }
   API.put('/order/status/' + id, { status: status }).then(function (res) {
     if (res.code === 0) { toast('操作成功', 'ok'); loadOrders(); loadMyGoods(); } else toast(res.msg, 'err');
+  });
+}
+function openAfterSale(orderId) {
+  var $m = $('<div class="modal-overlay"></div>').appendTo('body');
+  $m.append('<div class="card" style="width:420px;"><h3>申请售后</h3>' +
+    '<div class="form"><label>售后类型</label>' +
+    '<select id="as-type"><option value="refund">退款</option><option value="warranty">保修</option></select>' +
+    '<label>原因说明</label><textarea id="as-reason" placeholder="请描述售后原因"></textarea></div>' +
+    '<div class="mt16"><button class="btn sm" onclick="$(\'.modal-overlay\').last().remove()">取消</button> ' +
+    '<button class="btn sm danger" onclick="submitAfterSale(' + orderId + ')">提交申请</button></div></div>');
+}
+function submitAfterSale(orderId) {
+  var type = $('#as-type').val();
+  var reason = $('#as-reason').val().trim();
+  if (!reason) { toast('请填写售后原因', 'err'); return; }
+  API.post('/order/refund/apply', { order_id: orderId, refund_reason: reason, after_sale_type: type }).then(function (res) {
+    if (res.code === 0) { toast('售后申请已提交', 'ok'); $('.modal-overlay').last().remove(); loadOrders(); }
+    else toast(res.msg, 'err');
   });
 }
 function showOrderDetail(id) {
@@ -914,11 +936,11 @@ function showOrderDetail(id) {
       '<span>卖家</span><span>' + API.esc((o.seller || {}).shop_name || (o.seller || {}).nickname || '') + '</span>' +
       '<span>收货地址</span><span>' + API.esc(addr.receiver_name || '') + ' ' + API.esc(addr.phone || '') + ' ' +
         API.esc(addr.province || '') + API.esc(addr.city || '') + API.esc(addr.district || '') + API.esc(addr.detail || '') + '</span>' +
-      (o.refund_reason ? '<span>退款原因</span><span>' + API.esc(o.refund_reason) + '</span>' : '') +
+      (o.refund_reason ? '<span>售后类型</span><span>' + (o.after_sale_type === 'warranty' ? '保修' : '退款') + '</span><span>原因</span><span>' + API.esc(o.refund_reason) + '</span>' : '') +
       '</div>';
     var btns = '<button class="btn sm" onclick="$(\'.modal-overlay\').last().remove()">关闭</button>';
-    if (isBuyer && (o.status === 2 || o.status === 3)) btns += '<button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',4)">申请售后(退款)</button>';
-    if (o.status === 4) btns += '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',5)">完成退款</button> <button class="btn sm" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',2)">撤销退款</button>';
+    if (isBuyer && (o.status === 2 || o.status === 3)) btns += '<button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',4)">申请售后</button>';
+    if (o.status === 4) btns += '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',5)">完成售后</button> <button class="btn sm" onclick="$(\'.modal-overlay\').last().remove();orderAct(' + o.id + ',2)">撤销售后</button>';
     btns += '<button class="btn sm danger" onclick="complaintOrder(' + o.id + ')">投诉</button>';
     var $m = $('<div class="modal-overlay"></div>').appendTo('body');
     $m.append('<div class="card" style="width:520px;">' + html +

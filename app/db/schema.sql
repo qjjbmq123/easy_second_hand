@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS "order" (
     status INTEGER NOT NULL DEFAULT 0,
     address_json TEXT NOT NULL,
     refund_reason TEXT,
+    after_sale_type TEXT DEFAULT '',
     create_time DATETIME DEFAULT (datetime('now','localtime')),
     update_time DATETIME DEFAULT (datetime('now','localtime')),
     is_deleted BOOLEAN DEFAULT 0
