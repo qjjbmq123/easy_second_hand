@@ -7,7 +7,7 @@ from app import config
 from app.core.auth import JwtUtil, PasswordUtil
 from app.core.exceptions import AuthException, BizException, NotFoundException
 from app.db import database as db
-from app.models.constants import UserRole
+from app.models.constants import SourceType, UserRole
 
 LOGIN_MAX_FAIL = 5
 LOCK_MINUTES = 10
@@ -258,11 +258,45 @@ def admin_update_address(address_id, receiver_name, phone, province, city, distr
 
 
 def admin_delete_user(user_id):
-    """管理员注销账号（软删除，保留历史数据）。"""
+    """管理员彻底删除账号（连带删除该用户全部关联数据）。"""
     user = db.query_one("SELECT id, role FROM user WHERE id=? AND is_deleted=0", (user_id,))
     if not user:
         raise NotFoundException("用户不存在")
     if user["role"] == UserRole.ADMIN:
-        raise BizException("不能注销管理员账号", 400)
-    db.execute("UPDATE user SET is_deleted=1, update_time=datetime('now','localtime') WHERE id=?", (user_id,))
+        raise BizException("不能删除管理员账号", 400)
+    # 商品及附件、向量切片
+    gids = [g["id"] for g in db.query_all("SELECT id FROM goods WHERE user_id=?", (user_id,))]
+    if gids:
+        ph = ",".join("?" * len(gids))
+        aids = [a["id"] for a in db.query_all(
+            "SELECT id FROM goods_attachment WHERE goods_id IN (%s)" % ph, tuple(gids))]
+        if aids:
+            aph = ",".join("?" * len(aids))
+            db.execute("DELETE FROM kb_slice WHERE source_type=? AND source_id IN (%s)" % aph,
+                       tuple([SourceType.GOODS_ATTACH] + aids))
+            db.execute("DELETE FROM goods_attachment WHERE id IN (%s)" % aph, tuple(aids))
+        db.execute("DELETE FROM goods WHERE id IN (%s)" % ph, tuple(gids))
+    # 工单及附件
+    wids = [w["id"] for w in db.query_all("SELECT id FROM workorder WHERE user_id=?", (user_id,))]
+    if wids:
+        wph = ",".join("?" * len(wids))
+        db.execute("DELETE FROM workorder_attachment WHERE workorder_id IN (%s)" % wph, tuple(wids))
+        db.execute("DELETE FROM workorder WHERE id IN (%s)" % wph, tuple(wids))
+    # 订单（买家或卖家）
+    db.execute('DELETE FROM "order" WHERE buyer_id=? OR seller_id=?', (user_id, user_id))
+    # 聊天消息
+    db.execute("DELETE FROM chat_message WHERE from_uid=? OR to_uid=?", (user_id, user_id))
+    # 其它关联数据
+    db.execute("DELETE FROM user_address WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM user_quota WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM user_ai_config WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM user_favorite WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM user_browse_log WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM merchant_apply WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM ai_call_log WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM mcp_call_log WHERE caller_user_id=?", (user_id,))
+    db.execute("DELETE FROM agent_session WHERE user_id=?", (user_id,))
+    db.execute("DELETE FROM audit_log WHERE user_id=?", (user_id,))
+    # 最后删除账号
+    db.execute("DELETE FROM user WHERE id=?", (user_id,))
     return {"ok": True}
