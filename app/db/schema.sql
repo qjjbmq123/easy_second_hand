@@ -238,7 +238,7 @@ CREATE TABLE IF NOT EXISTS user_browse_log (
 CREATE INDEX IF NOT EXISTS idx_fav_user ON user_favorite(user_id);
 CREATE INDEX IF NOT EXISTS idx_browse_user ON user_browse_log(user_id, create_time);
 
--- 20 商户入驻申请表（材料 + AI 粗审结果）
+-- 20 商户入驻申请表（材料 + AI 粗审结果 + 状态机）
 CREATE TABLE IF NOT EXISTS merchant_apply (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL UNIQUE,
@@ -246,7 +246,10 @@ CREATE TABLE IF NOT EXISTS merchant_apply (
     status INTEGER DEFAULT 0,
     materials_json TEXT,
     ai_review_json TEXT,
+    ai_verdict TEXT DEFAULT '',
     reject_reason TEXT,
+    appeal_reason TEXT,
+    notify_admin INTEGER DEFAULT 0,
     create_time DATETIME DEFAULT (datetime('now','localtime')),
     update_time DATETIME DEFAULT (datetime('now','localtime'))
 );

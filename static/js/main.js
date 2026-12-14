@@ -971,10 +971,17 @@ function loadMerchant() {
   API.get('/merchant/status').then(function (res) {
     if (res.code !== 0) return;
     var s = res.data || {};
-    var labels = ['未入驻', '待审核', '已认证'];
+    var labels = ['未入驻', '审核中', '已认证'];
     $('#m-status').text(labels[s.merchant_status] || '未入驻');
     $('#m-shopname').text(s.shop_name || '-');
+    var st = s.apply_status_label || '';
+    if (st) {
+      $('#m-apply-status').text('申请进度：' + st).show().css('color', s.ai_verdict === 'reject' ? '#dc2626' : '#b45309');
+    } else {
+      $('#m-apply-status').hide();
+    }
     $('#merchant-form').toggleClass('hidden', s.merchant_status === 2);
+    $('#appeal-form').toggleClass('hidden', s.apply_status !== 2);
     if (s.merchant_status === 1) { $('#m-shop').val(s.shop_name).prop('disabled', true); }
     else { $('#m-shop').prop('disabled', false); }
   });
@@ -988,7 +995,15 @@ function applyMerchant() {
   fd.append('shop_name', name);
   for (var i = 0; i < files.length; i++) fd.append('materials', files[i]);
   API.post('/merchant/apply', fd, { form: true }).then(function (res) {
-    if (res.code === 0) { toast('入驻申请已提交，等待审核', 'ok'); loadMerchant(); }
+    if (res.code === 0) { toast('已提交，AI 初审后将转管理员确认或人工复核', 'ok'); loadMerchant(); }
+    else toast(res.msg, 'err');
+  });
+}
+function appealMerchant() {
+  var reason = $('#m-appeal-reason').val().trim();
+  if (!reason) { toast('请填写申诉理由', 'err'); return; }
+  API.post('/merchant/appeal', { reason: reason }).then(function (res) {
+    if (res.code === 0) { toast('申诉已提交，等待管理员核对', 'ok'); loadMerchant(); }
     else toast(res.msg, 'err');
   });
 }

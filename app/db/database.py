@@ -114,7 +114,10 @@ def _migrate():
                 status INTEGER DEFAULT 0,
                 materials_json TEXT,
                 ai_review_json TEXT,
+                ai_verdict TEXT DEFAULT '',
                 reject_reason TEXT,
+                appeal_reason TEXT,
+                notify_admin INTEGER DEFAULT 0,
                 create_time DATETIME DEFAULT (datetime('now','localtime')),
                 update_time DATETIME DEFAULT (datetime('now','localtime'))
             );
@@ -141,7 +144,9 @@ def _migrate():
         ("user", "shop_name", "ALTER TABLE user ADD COLUMN shop_name TEXT DEFAULT ''"),
         ("user", "merchant_status", "ALTER TABLE user ADD COLUMN merchant_status INTEGER DEFAULT 0"),
         ("user", "reset_requested", "ALTER TABLE user ADD COLUMN reset_requested INTEGER DEFAULT 0"),
-        ("user", "reset_requested", "ALTER TABLE user ADD COLUMN reset_requested INTEGER DEFAULT 0"),
+        ("merchant_apply", "ai_verdict", "ALTER TABLE merchant_apply ADD COLUMN ai_verdict TEXT DEFAULT ''"),
+        ("merchant_apply", "appeal_reason", "ALTER TABLE merchant_apply ADD COLUMN appeal_reason TEXT"),
+        ("merchant_apply", "notify_admin", "ALTER TABLE merchant_apply ADD COLUMN notify_admin INTEGER DEFAULT 0"),
         ("user_address", "district", "ALTER TABLE user_address ADD COLUMN district TEXT DEFAULT ''"),
     ):
         if not _column_exists(table, col):

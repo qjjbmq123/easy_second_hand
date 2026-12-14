@@ -300,14 +300,21 @@
         </div>
         <div class="card pf-panel hidden" id="pf-merchant">
           <h3>商户入驻</h3>
-          <p class="muted" style="font-size:12px;">申请成为认证商户后可拥有独立店铺名与官方标识；管理员审核通过后生效。</p>
+          <p class="muted" style="font-size:12px;">申请成为认证商户后可拥有独立店铺名与官方标识；AI 初审后由管理员确认或人工复核。</p>
           <p class="mt8">当前状态：<b id="m-status">-</b>　店铺名：<b id="m-shopname">-</b></p>
+          <p class="mt8" id="m-apply-status" style="font-weight:600;"></p>
           <div class="form mt16" id="merchant-form">
             <label>店铺名称</label>
             <input type="text" id="m-shop" placeholder="如：XX 数码旗舰店">
             <label>入驻佐证材料（营业执照/身份证/门店照片，可多选）</label>
             <input type="file" id="m-materials" multiple accept="image/*,.pdf">
             <button class="btn primary mt16" onclick="applyMerchant()">提交入驻申请</button>
+          </div>
+          <div class="form mt16 hidden" id="appeal-form">
+            <h4>申诉（材料被 AI 自动打回）</h4>
+            <p class="muted" style="font-size:12px;">填写申诉理由，管理员核对通过后转人工复核。</p>
+            <textarea id="m-appeal-reason" placeholder="申诉理由，如：营业执照为真实有效证件…"></textarea>
+            <button class="btn primary mt16" onclick="appealMerchant()">提交申诉</button>
           </div>
         </div>
         <div class="card pf-panel hidden" id="pf-favorites">
@@ -430,6 +437,6 @@
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
 <script src="/static/js/api.js?v=41"></script>
-<script src="/static/js/main.js?v=42"></script>
+<script src="/static/js/main.js?v=43"></script>
 </body>
 </html>

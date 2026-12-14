@@ -40,7 +40,8 @@ function loadDash() {
     $('#stats').html(
       stat(d.user_total, '注册用户') + stat(d.goods_on_shelf, '在售商品') +
       stat(d.goods_wait_audit, '待审核商品') + stat(d.order_total, '订单总数') +
-      stat(d.workorder_open, '未结工单') + stat(d.kb_slice, '知识库切片'));
+      stat(d.workorder_open, '未结工单') + stat(d.kb_slice, '知识库切片') +
+      stat(d.merchant_notify, '商户待办通知'));
     $('#ai-mode-note').text('当前 AI 模式：' + (d.ai_mode === 'real' ? '真实大模型' : '离线模拟（无密钥，演示可用）') + '。');
     API.get('/admin/version/list').then(function (r) {
       if (r.code === 0) $('#dash-version').text(r.data.current);
@@ -354,17 +355,19 @@ function saveAdminAddress() {
 function loadMerchants() {
   API.get('/admin/merchant/list').then(function (res) {
     if (res.code !== 0) { toast(res.msg, 'err'); return; }
-    var labels = { 0: '待审核', 1: '已通过', 2: '已打回' };
     var html = '';
     (res.data || []).forEach(function (m) {
       var ai = m.ai_review || [];
-      var red = ai.filter(function (x) { return x.risk === 'high'; }).length;
+      var red = ai.filter(function (x) { return x.risk !== 'normal'; }).length;
       var act = '<button class="btn sm" onclick="viewMerchant(' + m.user_id + ')">查看材料</button>';
-      if (m.status === 0) act += ' <button class="btn sm ok" onclick="auditMerchant(' + m.user_id + ',true)">通过</button> <button class="btn sm danger" onclick="auditMerchant(' + m.user_id + ',false)">打回</button>';
-      if (m.status === 1) act += ' <button class="btn sm" onclick="auditMerchant(' + m.user_id + ',false)">取消认证</button>';
+      if (m.status === 0) act += ' <button class="btn sm ok" onclick="auditMerchant(' + m.user_id + ',\'approve\')">确认通过</button> <button class="btn sm danger" onclick="auditMerchant(' + m.user_id + ',\'reject\')">打回</button>';
+      if (m.status === 1) act += ' <button class="btn sm ok" onclick="auditMerchant(' + m.user_id + ',\'approve\')">复核通过</button> <button class="btn sm danger" onclick="auditMerchant(' + m.user_id + ',\'reject\')">打回</button>';
+      if (m.status === 3) act += ' <button class="btn sm ok" onclick="auditMerchant(' + m.user_id + ',\'verify_approve\')">申诉核对通过</button> <button class="btn sm danger" onclick="auditMerchant(' + m.user_id + ',\'verify_reject\')">申诉不通过</button>';
+      if (m.status === 4) act += ' <button class="btn sm" onclick="auditMerchant(' + m.user_id + ',\'cancel\')">取消认证</button>';
+      var badge = m.notify_admin ? ' <span class="tag risk">⚠新</span>' : '';
       html += '<tr><td>' + m.id + '</td><td>' + API.esc(m.username) + '</td><td>' + API.esc(m.nickname) + '</td>' +
         '<td>' + API.esc(m.shop_name || '') + '</td>' +
-        '<td>' + (labels[m.status] || m.status) + (red ? ' <span class="tag risk">' + red + ' 项标红</span>' : '') + '</td>' +
+        '<td>' + API.esc(m.status_label || m.status) + badge + (red ? ' <span class="tag risk">' + red + ' 项标红</span>' : '') + '</td>' +
         '<td>' + (m.materials || []).length + ' 份' + (m.reject_reason ? '<div class="muted" style="font-size:11px;">' + API.esc(m.reject_reason) + '</div>' : '') + '</td>' +
         '<td>' + act + '</td></tr>';
     });
@@ -375,37 +378,43 @@ function viewMerchant(userId) {
   API.get('/admin/merchant/list').then(function (res) {
     var m = (res.data || []).find(function (x) { return x.user_id === userId; });
     if (!m) return;
+    API.post('/admin/merchant/read', { user_id: userId });
     var mats = m.materials || [];
     var review = m.ai_review || [];
     var map = {};
     review.forEach(function (r) { map[r.file] = r; });
+    var verdictTxt = { pass: 'AI 初审通过（无明显问题）', suspect: 'AI 初审发现疑似问题', reject: 'AI 初审发现明显漏洞' }[m.ai_verdict] || '';
     var html = '<h3>商户材料审核 · ' + API.esc(m.shop_name || '') + '</h3>' +
-      '<p class="muted" style="font-size:12px;">用户：' + API.esc(m.username) + '　材料 ' + mats.length + ' 份</p>';
+      '<p class="muted" style="font-size:12px;">用户：' + API.esc(m.username) + '　材料 ' + mats.length + ' 份　' + API.esc(verdictTxt) + '</p>' +
+      (m.appeal_reason ? '<p class="muted" style="font-size:12px;">商户申诉理由：' + API.esc(m.appeal_reason) + '</p>' : '');
     mats.forEach(function (file) {
       var rv = map[file] || { risk: 'normal', reason: '' };
-      var isRed = rv.risk === 'high';
+      var isRed = rv.risk !== 'normal';
       var isImg = /\.(png|jpe?g|gif|webp|svg)$/i.test(file);
       html += '<div style="border:1px solid ' + (isRed ? '#dc2626' : 'var(--border)') + ';border-radius:8px;padding:10px;margin:10px 0;' + (isRed ? 'background:#fef2f2;' : '') + '">' +
-        (isRed ? '<div class="text-danger" style="font-weight:600;">⚠ ' + API.esc(rv.reason || 'AI 标红：需人工重点核验') + '</div>' : '<div class="muted" style="font-size:12px;">AI 初审：正常</div>') +
+        (isRed ? '<div class="text-danger" style="font-weight:600;">⚠ ' + API.esc(rv.reason || '需人工复核') + '</div>' : '<div class="muted" style="font-size:12px;">AI 初审：正常</div>') +
         (isImg ? '<img src="' + API.esc(file) + '" style="max-width:100%;max-height:260px;border-radius:6px;margin-top:6px;">' : '<a href="' + API.esc(file) + '" target="_blank">查看 PDF 材料</a>') +
         '</div>';
     });
-    html += '<div class="mt16"><button class="btn sm" onclick="$(\'.modal-overlay\').last().remove()">关闭</button> ' +
-      (m.status === 0 ? '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',true)">通过</button> <button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',false)">打回</button>' : '') + '</div>';
+    var actBtns = '';
+    if (m.status === 0) actBtns = '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',\'approve\')">确认通过</button> <button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',\'reject\')">打回</button>';
+    if (m.status === 1) actBtns = '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',\'approve\')">复核通过</button> <button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',\'reject\')">打回</button>';
+    if (m.status === 3) actBtns = '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',\'verify_approve\')">申诉核对通过</button> <button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',\'verify_reject\')">申诉不通过</button>';
+    html += '<div class="mt16"><button class="btn sm" onclick="$(\'.modal-overlay\').last().remove()">关闭</button> ' + actBtns + '</div>';
     var $m = $('<div class="modal-overlay"></div>').appendTo('body');
     $m.append('<div class="card" style="width:560px;max-height:82vh;overflow:auto;">' + html + '</div>');
   });
 }
-function auditMerchant(id, approve) {
-  if (approve) {
-    API.post('/admin/merchant/audit', { user_id: id, approve: true }).then(function (res) {
-      if (res.code === 0) { toast('已通过', 'ok'); loadMerchants(); } else toast(res.msg, 'err');
+function auditMerchant(id, action) {
+  if (action === 'reject' || action === 'verify_reject') {
+    var reason = prompt(action === 'verify_reject' ? '请输入申诉核对不通过原因：' : '请输入打回原因：', '材料不完整或存疑');
+    if (reason === null) return;
+    API.post('/admin/merchant/audit', { user_id: id, action: action, reason: reason }).then(function (res) {
+      if (res.code === 0) { toast('已处理', 'ok'); loadMerchants(); loadDash(); } else toast(res.msg, 'err');
     });
   } else {
-    var reason = prompt('请输入打回原因：', '材料不完整或存疑');
-    if (reason === null) return;
-    API.post('/admin/merchant/audit', { user_id: id, approve: false, reason: reason }).then(function (res) {
-      if (res.code === 0) { toast('已打回', 'ok'); loadMerchants(); } else toast(res.msg, 'err');
+    API.post('/admin/merchant/audit', { user_id: id, action: action }).then(function (res) {
+      if (res.code === 0) { toast('已处理', 'ok'); loadMerchants(); loadDash(); } else toast(res.msg, 'err');
     });
   }
 }

@@ -61,5 +61,6 @@ def stats(current_user=Depends(auth_core.require_admin)):
         "order_total": db.query_one("SELECT COUNT(*) AS c FROM \"order\" WHERE is_deleted=0")["c"],
         "workorder_open": db.query_one("SELECT COUNT(*) AS c FROM workorder WHERE status IN (0,1) AND is_deleted=0")["c"],
         "kb_slice": kb_service.index_status()["slice_total"],
+        "merchant_notify": db.query_one("SELECT COUNT(*) AS c FROM merchant_apply WHERE notify_admin=1")["c"],
         "ai_mode": config.AI_MODE,
     })
