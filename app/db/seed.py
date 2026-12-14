@@ -251,6 +251,53 @@ def _seed_merchants():
                               (g["title"] or "") + " " + (g["desc"] or ""))
 
 
+def _seed_merchant_applications():
+    """两个演示商户入驻申请：一个材料无问题，一个 AI 标红需人工复核。"""
+    applicants = [
+        {
+            "username": "lenovo_official",
+            "nickname": "联想官方旗舰店",
+            "shop_name": "联想官方旗舰店",
+            "materials": ["/static/img/goods/p021_1.jpg", "/static/img/goods/p021_2.jpg",
+                          "/static/img/goods/p021_3.jpg"],
+            "reviews": [
+                {"file": "/static/img/goods/p021_1.jpg", "risk": "normal", "reason": ""},
+                {"file": "/static/img/goods/p021_2.jpg", "risk": "normal", "reason": ""},
+                {"file": "/static/img/goods/p021_3.jpg", "risk": "normal", "reason": ""},
+            ],
+        },
+        {
+            "username": "apple_official",
+            "nickname": "苹果官方旗舰店",
+            "shop_name": "苹果官方旗舰店",
+            "materials": ["/static/img/goods/p012_1.jpg", "/static/img/goods/p012_2.jpg",
+                          "/static/img/goods/p012_3.jpg", "/static/img/goods/p012_4.jpg"],
+            "reviews": [
+                {"file": "/static/img/goods/p012_1.jpg", "risk": "normal", "reason": ""},
+                {"file": "/static/img/goods/p012_2.jpg", "risk": "high", "reason": "图像清晰度不足，疑似翻拍/截图，需人工复核"},
+                {"file": "/static/img/goods/p012_3.jpg", "risk": "high", "reason": "文件名疑似伪造/PS 痕迹"},
+                {"file": "/static/img/goods/p012_4.jpg", "risk": "normal", "reason": ""},
+            ],
+        },
+    ]
+    for a in applicants:
+        if db.query_one("SELECT id FROM user WHERE username=?", (a["username"],)):
+            continue
+        uid = db.execute(
+            "INSERT INTO user(username, password_hash, nickname, role, shop_name, merchant_status)"
+            " VALUES(?,?,?,?,?,?)",
+            (a["username"], PasswordUtil.hash_password("p@ssw0rd"), a["nickname"],
+             UserRole.COMMON_USER, a["shop_name"], 1))
+        if not db.query_one("SELECT id FROM user_quota WHERE user_id=?", (uid,)):
+            db.execute("INSERT INTO user_quota(user_id, gen_content_count, estimate_count) VALUES(?,?,?)",
+                       (uid, config.DEFAULT_GEN_CONTENT_QUOTA, config.DEFAULT_ESTIMATE_QUOTA))
+        db.execute(
+            "INSERT INTO merchant_apply(user_id, shop_name, status, materials_json, ai_review_json)"
+            " VALUES(?,?,?,?,?)",
+            (uid, a["shop_name"], 0, json.dumps(a["materials"], ensure_ascii=False),
+             json.dumps(a["reviews"], ensure_ascii=False)))
+
+
 def seed_if_empty():
     """幂等初始化：首次启动写入种子数据。"""
     _seed_categories()
@@ -259,5 +306,6 @@ def seed_if_empty():
     _seed_goods()
     _seed_rules_and_index()
     _seed_merchants()
+    _seed_merchant_applications()
     _seed_demo_activity()
     _seed_versions()
