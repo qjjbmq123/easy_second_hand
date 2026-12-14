@@ -257,12 +257,12 @@ def admin_update_address(address_id, receiver_name, phone, province, city, distr
     return {"ok": True}
 
 
-def admin_reset_password(user_id):
-    """管理员重置用户密码为统一默认密码 p123456。"""
-    user = db.query_one("SELECT id FROM user WHERE id=? AND is_deleted=0", (user_id,))
+def admin_delete_user(user_id):
+    """管理员注销账号（软删除，保留历史数据）。"""
+    user = db.query_one("SELECT id, role FROM user WHERE id=? AND is_deleted=0", (user_id,))
     if not user:
         raise NotFoundException("用户不存在")
-    db.execute("UPDATE user SET password_hash=?, reset_requested=0,"
-               " update_time=datetime('now','localtime') WHERE id=?",
-               (PasswordUtil.hash_password("p123456"), user_id))
-    return {"ok": True, "new_password": "p123456"}
+    if user["role"] == UserRole.ADMIN:
+        raise BizException("不能注销管理员账号", 400)
+    db.execute("UPDATE user SET is_deleted=1, update_time=datetime('now','localtime') WHERE id=?", (user_id,))
+    return {"ok": True}

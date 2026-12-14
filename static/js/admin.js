@@ -172,7 +172,8 @@ function loadUsers(page) {
         '<option value="1"' + (u.role === 1 ? ' selected' : '') + '>客服</option>' +
         '<option value="2"' + (u.role === 2 ? ' selected' : '') + '>管理员</option></select></td>' +
         '<td>' + (u.reset_requested ? '<span class="tag warn">待重置</span> ' : '') +
-        '<button class="btn sm" onclick="adminResetPassword(' + u.id + ')">重置密码</button></td></tr>';
+        '<button class="btn sm" onclick="adminResetPassword(' + u.id + ')">重置密码</button> ' +
+        '<button class="btn sm danger" onclick="adminDeleteUser(' + u.id + ')">注销</button></td></tr>';
     });
     $('#users-body').html(html || '<tr><td colspan="8" class="muted">暂无用户</td></tr>');
   });
@@ -181,6 +182,13 @@ function adminResetPassword(id) {
   if (!confirm('确认将该用户密码重置为 p123456？')) return;
   API.post('/admin/user/reset_password', { user_id: id }).then(function (res) {
     if (res.code === 0) { toast('密码已重置为 p123456', 'ok'); loadUsers(); }
+    else toast(res.msg, 'err');
+  });
+}
+function adminDeleteUser(id) {
+  if (!confirm('确认注销该账号？注销后该用户将无法登录（历史数据保留）。')) return;
+  API.post('/admin/user/delete', { user_id: id }).then(function (res) {
+    if (res.code === 0) { toast('账号已注销', 'ok'); loadUsers(); }
     else toast(res.msg, 'err');
   });
 }

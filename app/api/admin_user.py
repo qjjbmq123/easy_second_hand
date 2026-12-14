@@ -25,7 +25,12 @@ def set_role(user_id: int, body: dict, current_user=Depends(auth_core.require_su
 
 @router.post("/admin/user/reset_password")
 def reset_password(body: dict, current_user=Depends(auth_core.require_super_admin)):
-    return ok(user_service.admin_reset_password(int(body.get("user_id") or 0)), "密码已重置为 p123456")
+    return ok(user_service.admin_reset_password(int(body.get("user_id") or 0)), "密码已重置")
+
+
+@router.post("/admin/user/delete")
+def delete_user(body: dict, current_user=Depends(auth_core.require_super_admin)):
+    return ok(user_service.admin_delete_user(int(body.get("user_id") or 0)), "账号已注销")
 
 
 @router.post("/admin/user/reset_password")
