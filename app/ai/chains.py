@@ -135,6 +135,42 @@ def _similar_goods(name, top_k=None):
         return []
 
 
+def _extract_prices(text):
+    """从文本中提取价格数字（¥ 符号或 xx元）。"""
+    prices = []
+    for m in re.finditer(r'[¥￥]\s*([\d,]+(?:\.\d+)?)', text or ""):
+        try:
+            prices.append(float(m.group(1).replace(",", "")))
+        except ValueError:
+            pass
+    for m in re.finditer(r'(\d{2,7}(?:\.\d+)?)\s*元', text or ""):
+        try:
+            prices.append(float(m.group(1)))
+        except ValueError:
+            pass
+    return prices
+
+
+def _build_sources(similar, hits):
+    """构造各来源价格区间：本平台/闲鱼/转转/京东，缺失的 found=False。"""
+    sources = []
+    p_prices = [float(g["price"]) for g in (similar or []) if g.get("price")]
+    sources.append({"name": "本平台", "found": bool(p_prices),
+                    "min": min(p_prices) if p_prices else None,
+                    "max": max(p_prices) if p_prices else None})
+    for site in ("闲鱼", "转转", "京东"):
+        prices = []
+        for h in (hits or []):
+            text = (h.get("title") or "") + " " + (h.get("content") or "") + " " + (h.get("site_hint") or "")
+            if site in text:
+                prices += _extract_prices(text)
+        if prices:
+            sources.append({"name": site, "found": True, "min": min(prices), "max": max(prices)})
+        else:
+            sources.append({"name": site, "found": False, "min": None, "max": None})
+    return sources
+
+
 def _run_gen_content(user_id, trace_id, user_input, extra, messages):
     yield _sse("thinking", {"step": "正在读取商品信息与附件解析结果"})
     quota_service.check_and_consume(user_id, "gen_content")
@@ -203,6 +239,7 @@ def _run_estimate(user_id, trace_id, user_input, extra, messages):
         result = mock_ai.estimate_price(goods_name, declared_price, similar, hits)
     if "warning" not in result:
         result["warning"] = "本估价为 AI 辅助参考区间，不构成定价依据。"
+    result["sources"] = _build_sources(similar, hits)
     _log_ai(trace_id, user_id, "estimate_price_chain", user_input,
             json.dumps(result, ensure_ascii=False), model=_model_name(ucfg))
     messages.append({"role": "assistant", "content": "估价区间 ¥%s - ¥%s" %

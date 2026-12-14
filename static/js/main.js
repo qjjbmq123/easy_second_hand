@@ -555,8 +555,17 @@ function aiEstimate() {
     onDone: function () {
       try {
         var r = JSON.parse(buf);
-        $out.html('<b>参考区间：¥' + r.min_price + ' ~ ¥' + r.max_price + '</b><br>依据：' +
-          API.esc((r.basis || []).join('；')) + '<br><span class="text-danger">' + API.esc(r.warning || '') + '</span>');
+        var html = '<b>参考区间：¥' + r.min_price + ' ~ ¥' + r.max_price + '</b>';
+        var srcs = r.sources || [];
+        if (srcs.length) {
+          html += '<div style="margin-top:8px;font-size:13px;">';
+          srcs.forEach(function (s) {
+            html += '<div>' + API.esc(s.name) + '：' + (s.found ? ('¥' + s.min + ' ~ ¥' + s.max) : '暂无数据') + '</div>';
+          });
+          html += '</div>';
+        }
+        html += '<div class="text-danger" style="margin-top:8px;">' + API.esc(r.warning || '') + '</div>';
+        $out.html(html);
       } catch (e) { $out.text('估价结果解析失败'); }
     },
     onError: function (d) { $out.text('估价失败：' + (d.msg || '') + (d.code === 50005 ? '（AI 配额已耗尽）' : '')); }
