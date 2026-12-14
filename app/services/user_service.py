@@ -118,6 +118,44 @@ def change_password(user_id, old_password, new_password):
     return {"ok": True}
 
 
+# ---------- 找回密码 ----------
+
+def _verify_forgot(username, phone, email):
+    """找回密码：用户名 + 手机号/邮箱中至少一项匹配（共两项以上）才通过。"""
+    username = (username or "").strip()
+    phone = (phone or "").strip()
+    email = (email or "").strip().lower()
+    user = db.query_one("SELECT * FROM user WHERE username=? AND is_deleted=0", (username,))
+    if not user:
+        raise BizException("账号不存在", 400)
+    cnt = 1  # 用户名视为第一项
+    if phone and (user.get("phone") or "").strip() == phone:
+        cnt += 1
+    if email and (user.get("email") or "").strip().lower() == email:
+        cnt += 1
+    if cnt < 2:
+        raise BizException("验证未通过：需用户名 + 手机号/邮箱中至少一项匹配", 400)
+    return user
+
+
+def forgot_user_reset(username, phone, email, new_password):
+    """两项验证通过后，用户直接重设密码。"""
+    user = _verify_forgot(username, phone, email)
+    if not new_password or len(new_password) < 6:
+        raise BizException("新密码至少 6 位", 400)
+    db.execute("UPDATE user SET password_hash=?, login_fail_cnt=0, lock_until=NULL,"
+               " update_time=datetime('now','localtime') WHERE id=?",
+               (PasswordUtil.hash_password(new_password), user["id"]))
+    return {"ok": True}
+
+
+def forgot_admin_reset_request(username, phone, email):
+    """两项验证通过后，提交管理员重置申请（管理员统一重置为 p123456）。"""
+    user = _verify_forgot(username, phone, email)
+    db.execute("UPDATE user SET reset_requested=1 WHERE id=?", (user["id"],))
+    return {"ok": True}
+
+
 # ---------- 收货地址 ----------
 
 def list_address(user_id):
@@ -178,7 +216,7 @@ def admin_list_users(page=1, page_size=20, keyword=""):
         params += ["%" + keyword + "%", "%" + keyword + "%"]
     total = db.query_one("SELECT COUNT(*) AS c FROM user " + where, tuple(params))["c"]
     rows = db.query_all(
-        "SELECT id, username, nickname, phone, role, create_time FROM user " + where +
+        "SELECT id, username, nickname, phone, role, reset_requested, create_time FROM user " + where +
         " ORDER BY id DESC LIMIT ? OFFSET ?",
         tuple(params + [page_size, (page - 1) * page_size]),
     )
@@ -190,6 +228,16 @@ def admin_set_role(user_id, role):
         raise BizException("非法角色", 400)
     db.execute("UPDATE user SET role=?, update_time=datetime('now','localtime') WHERE id=?", (role, user_id))
     return {"ok": True}
+
+
+def admin_reset_password(user_id):
+    user = db.query_one("SELECT id FROM user WHERE id=? AND is_deleted=0", (user_id,))
+    if not user:
+        raise NotFoundException("用户不存在")
+    db.execute("UPDATE user SET password_hash=?, login_fail_cnt=0, lock_until=NULL, reset_requested=0,"
+               " update_time=datetime('now','localtime') WHERE id=?",
+               (PasswordUtil.hash_password(config.ADMIN_RESET_PASSWORD), user_id))
+    return {"ok": True, "password": config.ADMIN_RESET_PASSWORD}
 
 
 def admin_list_address(page=1, page_size=50):
@@ -207,3 +255,14 @@ def admin_update_address(address_id, receiver_name, phone, province, city, distr
         " update_time=datetime('now','localtime') WHERE id=?",
         (receiver_name, phone, province, city, district, detail, address_id))
     return {"ok": True}
+
+
+def admin_reset_password(user_id):
+    """管理员重置用户密码为统一默认密码 p123456。"""
+    user = db.query_one("SELECT id FROM user WHERE id=? AND is_deleted=0", (user_id,))
+    if not user:
+        raise NotFoundException("用户不存在")
+    db.execute("UPDATE user SET password_hash=?, reset_requested=0,"
+               " update_time=datetime('now','localtime') WHERE id=?",
+               (PasswordUtil.hash_password("p123456"), user_id))
+    return {"ok": True, "new_password": "p123456"}

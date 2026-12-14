@@ -69,6 +69,8 @@ DEFAULT_GEN_CONTENT_QUOTA = int(_get("DEFAULT_GEN_CONTENT_QUOTA", "20"))
 DEFAULT_ESTIMATE_QUOTA = int(_get("DEFAULT_ESTIMATE_QUOTA", "15"))
 # 同一手机号最多可注册的账号数
 MAX_ACCOUNTS_PER_PHONE = int(_get("MAX_ACCOUNTS_PER_PHONE", "1"))
+# 管理员统一重置密码
+ADMIN_RESET_PASSWORD = _get("ADMIN_RESET_PASSWORD", "p123456")
 
 # ---------- 上传限制 ----------
 MAX_IMAGE_MB = int(_get("MAX_IMAGE_MB", "10"))

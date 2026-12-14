@@ -973,8 +973,13 @@ function loadMerchant() {
 function applyMerchant() {
   var name = $('#m-shop').val().trim();
   if (!name) { toast('请填写店铺名称', 'err'); return; }
-  API.post('/merchant/apply', { shop_name: name }).then(function (res) {
-    if (res.code === 0) { toast('入驻申请已提交，等待管理员审核', 'ok'); loadMerchant(); }
+  var files = $('#m-materials')[0].files;
+  if (!files.length) { toast('请上传入驻佐证材料', 'err'); return; }
+  var fd = new FormData();
+  fd.append('shop_name', name);
+  for (var i = 0; i < files.length; i++) fd.append('materials', files[i]);
+  API.post('/merchant/apply', fd, { form: true }).then(function (res) {
+    if (res.code === 0) { toast('入驻申请已提交，等待审核', 'ok'); loadMerchant(); }
     else toast(res.msg, 'err');
   });
 }

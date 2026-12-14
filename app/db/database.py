@@ -107,6 +107,17 @@ def _migrate():
                 create_time DATETIME DEFAULT (datetime('now','localtime')),
                 update_time DATETIME DEFAULT (datetime('now','localtime'))
             );
+            CREATE TABLE IF NOT EXISTS merchant_apply (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL UNIQUE,
+                shop_name TEXT NOT NULL,
+                status INTEGER DEFAULT 0,
+                materials_json TEXT,
+                ai_review_json TEXT,
+                reject_reason TEXT,
+                create_time DATETIME DEFAULT (datetime('now','localtime')),
+                update_time DATETIME DEFAULT (datetime('now','localtime'))
+            );
             """)
             conn.commit()
         finally:
@@ -129,6 +140,8 @@ def _migrate():
         ("user", "phone", "ALTER TABLE user ADD COLUMN phone TEXT"),
         ("user", "shop_name", "ALTER TABLE user ADD COLUMN shop_name TEXT DEFAULT ''"),
         ("user", "merchant_status", "ALTER TABLE user ADD COLUMN merchant_status INTEGER DEFAULT 0"),
+        ("user", "reset_requested", "ALTER TABLE user ADD COLUMN reset_requested INTEGER DEFAULT 0"),
+        ("user", "reset_requested", "ALTER TABLE user ADD COLUMN reset_requested INTEGER DEFAULT 0"),
         ("user_address", "district", "ALTER TABLE user_address ADD COLUMN district TEXT DEFAULT ''"),
     ):
         if not _column_exists(table, col):

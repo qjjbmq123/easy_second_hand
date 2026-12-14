@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS user (
     phone TEXT,
     shop_name TEXT DEFAULT '',
     merchant_status INTEGER DEFAULT 0,
+    reset_requested INTEGER DEFAULT 0,
     role INTEGER NOT NULL DEFAULT 0,
     login_fail_cnt INTEGER DEFAULT 0,
     lock_until DATETIME,
@@ -236,6 +237,19 @@ CREATE TABLE IF NOT EXISTS user_browse_log (
 
 CREATE INDEX IF NOT EXISTS idx_fav_user ON user_favorite(user_id);
 CREATE INDEX IF NOT EXISTS idx_browse_user ON user_browse_log(user_id, create_time);
+
+-- 20 商户入驻申请表（材料 + AI 粗审结果）
+CREATE TABLE IF NOT EXISTS merchant_apply (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    shop_name TEXT NOT NULL,
+    status INTEGER DEFAULT 0,
+    materials_json TEXT,
+    ai_review_json TEXT,
+    reject_reason TEXT,
+    create_time DATETIME DEFAULT (datetime('now','localtime')),
+    update_time DATETIME DEFAULT (datetime('now','localtime'))
+);
 
 -- 19 系统版本表
 CREATE TABLE IF NOT EXISTS app_version (

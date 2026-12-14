@@ -8,7 +8,7 @@ $(function () {
   if (!u || u.role < 1) { location.href = '/login'; return; }
   $('#user-area').html('<span>' + API.esc(u.nickname || u.username) + '（' + ROLE[u.role] + '）</span>' +
     '<a href="javascript:void(0)" onclick="API.logout();location.href=\'/login\'" class="muted">退出</a>');
-  if (u.role < 2) { $('#menu-kb, #menu-system, #menu-version, #menu-address, #menu-merchant').hide(); }
+  if (u.role < 2) { $('#menu-kb, #menu-system, #menu-version, #menu-merchant').hide(); }
   loadDash();
   loadRight();
   loadAdminRegions();
@@ -21,12 +21,11 @@ function switchPage(name) {
   $('.sidebar .menu a[data-page=' + name + ']').addClass('active');
   if (name === 'goods') loadGoodsAudit();
   if (name === 'wo') loadWorkorders();
-  if (name === 'users') loadUsers();
+  if (name === 'users') { loadUsers(); loadAdminAddresses(); }
   if (name === 'usage') loadUsage();
   if (name === 'kb') loadKb();
   if (name === 'system') loadSys();
   if (name === 'version') loadVersions();
-  if (name === 'address') loadAdminAddresses();
   if (name === 'merchant') loadMerchants();
 }
 function toggleSidebar() { $('#sidebar').toggleClass('collapsed'); }
@@ -171,9 +170,18 @@ function loadUsers(page) {
         '<td><select onchange="changeRole(' + u.id + ',this.value)">' +
         '<option value="0"' + (u.role === 0 ? ' selected' : '') + '>普通用户</option>' +
         '<option value="1"' + (u.role === 1 ? ' selected' : '') + '>客服</option>' +
-        '<option value="2"' + (u.role === 2 ? ' selected' : '') + '>管理员</option></select></td></tr>';
+        '<option value="2"' + (u.role === 2 ? ' selected' : '') + '>管理员</option></select></td>' +
+        '<td>' + (u.reset_requested ? '<span class="tag warn">待重置</span> ' : '') +
+        '<button class="btn sm" onclick="adminResetPassword(' + u.id + ')">重置密码</button></td></tr>';
     });
-    $('#users-body').html(html || '<tr><td colspan="7" class="muted">暂无用户</td></tr>');
+    $('#users-body').html(html || '<tr><td colspan="8" class="muted">暂无用户</td></tr>');
+  });
+}
+function adminResetPassword(id) {
+  if (!confirm('确认将该用户密码重置为 p123456？')) return;
+  API.post('/admin/user/reset_password', { user_id: id }).then(function (res) {
+    if (res.code === 0) { toast('密码已重置为 p123456', 'ok'); loadUsers(); }
+    else toast(res.msg, 'err');
   });
 }
 function changeRole(id, role) {
@@ -338,22 +346,58 @@ function saveAdminAddress() {
 function loadMerchants() {
   API.get('/admin/merchant/list').then(function (res) {
     if (res.code !== 0) { toast(res.msg, 'err'); return; }
-    var labels = { 0: '未入驻', 1: '待审核', 2: '已认证' };
+    var labels = { 0: '待审核', 1: '已通过', 2: '已打回' };
     var html = '';
     (res.data || []).forEach(function (m) {
-      var act = '';
-      if (m.merchant_status === 1) act = '<button class="btn sm ok" onclick="auditMerchant(' + m.id + ',true)">通过</button> <button class="btn sm danger" onclick="auditMerchant(' + m.id + ',false)">拒绝</button>';
-      if (m.merchant_status === 2) act = '<button class="btn sm" onclick="auditMerchant(' + m.id + ',false)">取消认证</button>';
+      var ai = m.ai_review || [];
+      var red = ai.filter(function (x) { return x.risk === 'high'; }).length;
+      var act = '<button class="btn sm" onclick="viewMerchant(' + m.user_id + ')">查看材料</button>';
+      if (m.status === 0) act += ' <button class="btn sm ok" onclick="auditMerchant(' + m.user_id + ',true)">通过</button> <button class="btn sm danger" onclick="auditMerchant(' + m.user_id + ',false)">打回</button>';
+      if (m.status === 1) act += ' <button class="btn sm" onclick="auditMerchant(' + m.user_id + ',false)">取消认证</button>';
       html += '<tr><td>' + m.id + '</td><td>' + API.esc(m.username) + '</td><td>' + API.esc(m.nickname) + '</td>' +
-        '<td>' + API.esc(m.shop_name || '') + '</td><td>' + (labels[m.merchant_status] || m.merchant_status) + '</td>' +
-        '<td>' + m.create_time + '</td><td>' + act + '</td></tr>';
+        '<td>' + API.esc(m.shop_name || '') + '</td>' +
+        '<td>' + (labels[m.status] || m.status) + (red ? ' <span class="tag risk">' + red + ' 项标红</span>' : '') + '</td>' +
+        '<td>' + (m.materials || []).length + ' 份' + (m.reject_reason ? '<div class="muted" style="font-size:11px;">' + API.esc(m.reject_reason) + '</div>' : '') + '</td>' +
+        '<td>' + act + '</td></tr>';
     });
-    $('#merchant-body').html(html || '<tr><td colspan="7" class="muted">暂无商户</td></tr>');
+    $('#merchant-body').html(html || '<tr><td colspan="7" class="muted">暂无入驻申请</td></tr>');
+  });
+}
+function viewMerchant(userId) {
+  API.get('/admin/merchant/list').then(function (res) {
+    var m = (res.data || []).find(function (x) { return x.user_id === userId; });
+    if (!m) return;
+    var mats = m.materials || [];
+    var review = m.ai_review || [];
+    var map = {};
+    review.forEach(function (r) { map[r.file] = r; });
+    var html = '<h3>商户材料审核 · ' + API.esc(m.shop_name || '') + '</h3>' +
+      '<p class="muted" style="font-size:12px;">用户：' + API.esc(m.username) + '　材料 ' + mats.length + ' 份</p>';
+    mats.forEach(function (file) {
+      var rv = map[file] || { risk: 'normal', reason: '' };
+      var isRed = rv.risk === 'high';
+      var isImg = /\.(png|jpe?g|gif|webp|svg)$/i.test(file);
+      html += '<div style="border:1px solid ' + (isRed ? '#dc2626' : 'var(--border)') + ';border-radius:8px;padding:10px;margin:10px 0;' + (isRed ? 'background:#fef2f2;' : '') + '">' +
+        (isRed ? '<div class="text-danger" style="font-weight:600;">⚠ ' + API.esc(rv.reason || 'AI 标红：需人工重点核验') + '</div>' : '<div class="muted" style="font-size:12px;">AI 初审：正常</div>') +
+        (isImg ? '<img src="' + API.esc(file) + '" style="max-width:100%;max-height:260px;border-radius:6px;margin-top:6px;">' : '<a href="' + API.esc(file) + '" target="_blank">查看 PDF 材料</a>') +
+        '</div>';
+    });
+    html += '<div class="mt16"><button class="btn sm" onclick="$(\'.modal-overlay\').last().remove()">关闭</button> ' +
+      (m.status === 0 ? '<button class="btn sm ok" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',true)">通过</button> <button class="btn sm danger" onclick="$(\'.modal-overlay\').last().remove();auditMerchant(' + m.user_id + ',false)">打回</button>' : '') + '</div>';
+    var $m = $('<div class="modal-overlay"></div>').appendTo('body');
+    $m.append('<div class="card" style="width:560px;max-height:82vh;overflow:auto;">' + html + '</div>');
   });
 }
 function auditMerchant(id, approve) {
-  API.post('/admin/merchant/audit', { user_id: id, approve: approve }).then(function (res) {
-    if (res.code === 0) { toast('已处理', 'ok'); loadMerchants(); }
-    else toast(res.msg, 'err');
-  });
+  if (approve) {
+    API.post('/admin/merchant/audit', { user_id: id, approve: true }).then(function (res) {
+      if (res.code === 0) { toast('已通过', 'ok'); loadMerchants(); } else toast(res.msg, 'err');
+    });
+  } else {
+    var reason = prompt('请输入打回原因：', '材料不完整或存疑');
+    if (reason === null) return;
+    API.post('/admin/merchant/audit', { user_id: id, approve: false, reason: reason }).then(function (res) {
+      if (res.code === 0) { toast('已打回', 'ok'); loadMerchants(); } else toast(res.msg, 'err');
+    });
+  }
 }
