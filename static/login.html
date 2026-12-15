@@ -56,8 +56,12 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
-<script src="/static/js/api.js?v=41"></script>
+<script src="/static/js/api.js?v=42"></script>
 <script>
+$(function () {
+  var u = API.user();
+  if (u && u.role > 0) { location.href = '/admin'; }
+});
 function switchTab(t) {
   if (t === 'login') {
     $('#form-login').removeClass('hidden'); $('#form-register').addClass('hidden');

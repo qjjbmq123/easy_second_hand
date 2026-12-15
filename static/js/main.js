@@ -11,6 +11,8 @@ var state = { cat: null, topCat: null, allCats: [], page: 1, keyword: '', detail
               dnd: false, unreadCount: 0 };
 
 $(function () {
+  var u = API.user();
+  if (u && u.role > 0) { location.href = '/admin'; return; }
   renderUserArea();
   loadCategories();
   loadRecommend();
