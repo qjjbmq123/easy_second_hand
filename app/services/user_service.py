@@ -212,8 +212,8 @@ def admin_list_users(page=1, page_size=20, keyword=""):
     where = "WHERE is_deleted=0"
     params = []
     if keyword:
-        where += " AND (username LIKE ? OR nickname LIKE ?)"
-        params += ["%" + keyword + "%", "%" + keyword + "%"]
+        where += " AND (instr(lower(username), lower(?)) > 0 OR instr(lower(nickname), lower(?)) > 0)"
+        params += [keyword, keyword]
     total = db.query_one("SELECT COUNT(*) AS c FROM user " + where, tuple(params))["c"]
     rows = db.query_all(
         "SELECT id, username, nickname, phone, role, reset_requested, create_time FROM user " + where +

@@ -8,7 +8,7 @@ $(function () {
   if (!u || u.role < 1) { location.href = '/login'; return; }
   $('#user-area').html('<span>' + API.esc(u.nickname || u.username) + '（' + ROLE[u.role] + '）</span>' +
     '<a href="javascript:void(0)" onclick="API.logout();location.href=\'/login\'" class="muted">退出</a>');
-  if (u.role < 2) { $('#menu-kb, #menu-system, #menu-version, #menu-merchant').hide(); }
+  if (u.role < 2) { $('#menu-kb, #menu-system, #menu-version, #menu-merchant, #menu-users').hide(); }
   loadDash();
   loadRight();
   loadAdminRegions();

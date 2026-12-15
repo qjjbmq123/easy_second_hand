@@ -200,8 +200,9 @@ def search_goods_ids(keyword, top=20):
     except Exception:
         pass
     like_rows = db.query_all(
-        "SELECT id FROM goods WHERE is_deleted=0 AND (title LIKE ? OR description LIKE ? OR brand LIKE ? OR model LIKE ?) LIMIT ?",
-        ("%" + keyword + "%", "%" + keyword + "%", "%" + keyword + "%", "%" + keyword + "%", top))
+        "SELECT id FROM goods WHERE is_deleted=0 AND (instr(title, ?) > 0 OR instr(description, ?) > 0"
+        " OR instr(brand, ?) > 0 OR instr(model, ?) > 0) LIMIT ?",
+        (keyword, keyword, keyword, keyword, top))
     ids += [r["id"] for r in like_rows]
     seen, out = set(), []
     for i in ids:

@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/v1", tags=["admin-user"])
 
 @router.get("/admin/user/list")
 def list_users(keyword: str = "", page: int = 1, page_size: int = 20,
-               current_user=Depends(auth_core.require_admin)):
+               current_user=Depends(auth_core.require_super_admin)):
     total, rows = user_service.admin_list_users(page, page_size, keyword)
     return ok(paged(total, page, page_size, rows))
 
