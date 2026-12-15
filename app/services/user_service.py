@@ -240,12 +240,22 @@ def admin_reset_password(user_id):
     return {"ok": True, "password": config.ADMIN_RESET_PASSWORD}
 
 
-def admin_list_address(page=1, page_size=50):
-    total = db.query_one("SELECT COUNT(*) AS c FROM user_address WHERE is_deleted=0")["c"]
+def admin_list_address(page=1, page_size=50, keyword=""):
+    where = "a.is_deleted=0"
+    params = []
+    if keyword:
+        where += (" AND (instr(lower(u.username), lower(?)) > 0 OR instr(lower(u.nickname), lower(?)) > 0"
+                  " OR instr(lower(a.receiver_name), lower(?)) > 0 OR instr(a.phone, ?) > 0"
+                  " OR instr(lower(a.province), lower(?)) > 0 OR instr(lower(a.city), lower(?)) > 0"
+                  " OR instr(lower(a.district), lower(?)) > 0 OR instr(lower(a.detail), lower(?)) > 0)")
+        params += [keyword] * 8
+    total = db.query_one(
+        "SELECT COUNT(*) AS c FROM user_address a JOIN user u ON u.id=a.user_id WHERE " + where,
+        tuple(params))["c"]
     rows = db.query_all(
         "SELECT a.*, u.username, u.nickname FROM user_address a JOIN user u ON u.id=a.user_id"
-        " WHERE a.is_deleted=0 ORDER BY a.id DESC LIMIT ? OFFSET ?",
-        (page_size, (page - 1) * page_size))
+        " WHERE " + where + " ORDER BY a.id DESC LIMIT ? OFFSET ?",
+        tuple(params + [page_size, (page - 1) * page_size]))
     return total, rows
 
 

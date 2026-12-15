@@ -10,8 +10,9 @@ router = APIRouter(prefix="/api/v1", tags=["admin-address"])
 
 
 @router.get("/admin/address/list")
-def address_list(page: int = 1, page_size: int = 50, current_user=Depends(auth_core.require_super_admin)):
-    total, rows = user_service.admin_list_address(page, page_size)
+def address_list(page: int = 1, page_size: int = 20, keyword: str = "",
+                 current_user=Depends(auth_core.require_super_admin)):
+    total, rows = user_service.admin_list_address(page, page_size, keyword)
     return ok({"total": total, "list": rows})
 
 

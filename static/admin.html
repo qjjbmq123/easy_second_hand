@@ -104,15 +104,21 @@
           </div>
           <table><thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>手机号</th><th>角色</th><th>注册时间</th><th>设置角色</th><th>操作</th></tr></thead>
           <tbody id="users-body"></tbody></table>
+          <div class="pagination" id="users-pager"></div>
         </div>
       </div>
       <div class="panel">
         <div class="head">地址管理（重编已有地址）</div>
         <div class="body">
+          <div class="flex" style="gap:8px;margin-bottom:10px;">
+            <input id="addr-search" type="text" placeholder="搜索用户/昵称/收货人/电话/地址" style="width:260px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;" onkeydown="if(event.key==='Enter')loadAdminAddresses(1)">
+            <button class="btn sm primary" onclick="loadAdminAddresses(1)">搜索</button>
+          </div>
           <table>
             <thead><tr><th>ID</th><th>用户</th><th>收货人</th><th>电话</th><th>省/市/区</th><th>详细地址</th><th>操作</th></tr></thead>
             <tbody id="addr-admin-body"></tbody>
           </table>
+          <div class="pagination" id="addr-pager"></div>
           <div class="form mt16" id="addr-edit-form" style="display:none;">
             <h4>编辑地址 <span id="addr-edit-id"></span></h4>
             <div class="row">
@@ -210,6 +216,6 @@
 <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
 <script>window.jQuery || document.write('<script src="/static/js/jquery.min.js"><\/script>')</script>
 <script src="/static/js/api.js?v=38"></script>
-<script src="/static/js/admin.js?v=41"></script>
+<script src="/static/js/admin.js?v=42"></script>
 </body>
 </html>

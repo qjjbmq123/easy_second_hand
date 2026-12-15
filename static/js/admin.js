@@ -159,9 +159,19 @@ function runAgent() {
 }
 
 /* 用户管理 */
+var adminUserPage = 1;
+var adminAddrPage = 1;
+function renderAdminPager(sel, total, page, ps, fn) {
+  var pages = Math.max(1, Math.ceil(total / ps));
+  $(sel).html('<button class="btn sm" ' + (page <= 1 ? 'disabled' : '') + ' onclick="' + fn + '(' + (page - 1) + ')">上一页</button>' +
+    '<span class="muted">　' + page + ' / ' + pages + '（共 ' + total + ' 条）　</span>' +
+    '<button class="btn sm" ' + (page >= pages ? 'disabled' : '') + ' onclick="' + fn + '(' + (page + 1) + ')">下一页</button>');
+}
 function loadUsers(page) {
+  page = page || 1;
+  adminUserPage = page;
   var kw = $('#user-search').val().trim();
-  API.get('/admin/user/list', { page: page || 1, page_size: 20, keyword: kw }).then(function (res) {
+  API.get('/admin/user/list', { page: page, page_size: 20, keyword: kw }).then(function (res) {
     if (res.code !== 0) { toast(res.msg, 'err'); return; }
     var html = '';
     (res.data.list || []).forEach(function (u) {
@@ -177,6 +187,7 @@ function loadUsers(page) {
         '<button class="btn sm danger" onclick="adminDeleteUser(' + u.id + ')">注销</button></td></tr>';
     });
     $('#users-body').html(html || '<tr><td colspan="8" class="muted">暂无用户</td></tr>');
+    renderAdminPager('#users-pager', res.data.total, res.data.page, res.data.page_size, 'loadUsers');
   });
 }
 function adminResetPassword(id) {
@@ -310,8 +321,11 @@ function renderAeDistrict(selected) {
   $('#ae-district').html(html);
   if (selected) $('#ae-district').val(selected);
 }
-function loadAdminAddresses() {
-  API.get('/admin/address/list').then(function (res) {
+function loadAdminAddresses(page) {
+  page = page || 1;
+  adminAddrPage = page;
+  var kw = $('#addr-search').val().trim();
+  API.get('/admin/address/list', { page: page, page_size: 20, keyword: kw }).then(function (res) {
     if (res.code !== 0) { toast(res.msg, 'err'); return; }
     var html = '';
     (res.data.list || []).forEach(function (a) {
@@ -322,6 +336,7 @@ function loadAdminAddresses() {
         '<td><button class="btn sm" onclick="editAdminAddress(' + a.id + ')">编辑</button></td></tr>';
     });
     $('#addr-admin-body').html(html || '<tr><td colspan="7" class="muted">暂无地址</td></tr>');
+    renderAdminPager('#addr-pager', res.data.total, res.data.page, res.data.page_size, 'loadAdminAddresses');
   });
 }
 function editAdminAddress(id) {
